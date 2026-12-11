@@ -16,3 +16,7 @@ just fake-print         # sends a 480x384 test frame through printkit, prints th
 ## Fonts
 
 - **ChiKareGo2** by Giles Booth, via [BitFontMaker2](https://www.pentacom.jp/pentacom/bitfontmaker2/gallery/?id=3780), licensed under [CC BY](https://creativecommons.org/licenses/by/4.0/). Used unmodified.
+
+## Music
+
+Royalty-free tracks in `assets/audio/` by Art Roseman (feat. Anya Saribekyan), ArtMyLife, AudioKnap, Fugu Vibes, MiroMaxMusic, Osynthw, PumpUpTheMind and Synthezx.

@@ -33,7 +33,7 @@ Dependencies point one way: `app` may import everything; `input`, `player`, `ui`
 
 ## Decisions
 
-**No database.** At startup, scan `assets/audio/` and read tags with `mutagen`. Artists are grouped from tags. Playlists are `.m3u` files. A few hundred tracks scan in seconds. If startup gets slow, add a JSON cache later, not before.
+**No database.** At startup, scan `assets/audio/` and read tags with `mutagen`. Artists are grouped from tags. Playlists are `.m3u` files. A few hundred tracks scan in seconds. If startup gets slow, add a JSON cache later, not before. Missing tags fall back to the filename as title, "Unknown Artist" and "Unknown Album". Playlist entries are paths relative to the `.m3u` file; comment lines and missing files are skipped.
 
 **Input is just Actions.** Keyboard and GPIO produce the same enum, so swapping them touches only `input/`.
 
