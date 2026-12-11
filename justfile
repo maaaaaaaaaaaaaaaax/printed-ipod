@@ -1,0 +1,13 @@
+check:
+    uv run ruff format --check
+    uv run ruff check
+    uv run ty check
+    uv run lint-imports
+    uv run pytest
+
+fix:
+    uv run ruff format
+    uv run ruff check --fix
+
+fake-print:
+    uv run python -m printed_ipod.printing.fake_print

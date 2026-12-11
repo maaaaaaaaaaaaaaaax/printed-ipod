@@ -1,0 +1,69 @@
+[project]
+name = "printed-ipod"
+version = "0.1.0"
+description = "An iPod Classic style MP3 player whose screen is a receipt printer"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "pillow>=11.0",
+    "printkit @ git+https://github.com/maaaaaaaaaaaaaaaax/ecpos-starter",
+]
+
+[dependency-groups]
+dev = [
+    "import-linter>=2.1",
+    "pytest>=8.3",
+    "ruff>=0.8",
+    "ty>=0.0.1a1",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/printed_ipod"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+src = ["src", "tests"]
+include = ["src/**/*.py", "tests/**/*.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF", "ERA", "C4", "PT", "ANN", "ARG", "TC", "PL"]
+ignore = ["PLR2004"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["ANN"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--import-mode=importlib"
+
+[tool.importlinter]
+root_package = "printed_ipod"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "input, player and ui are independent"
+type = "independence"
+modules = [
+    "printed_ipod.input",
+    "printed_ipod.player",
+    "printed_ipod.ui",
+]
+
+[[tool.importlinter.contracts]]
+name = "printkit is confined to printing"
+type = "forbidden"
+source_modules = [
+    "printed_ipod.input",
+    "printed_ipod.player",
+    "printed_ipod.ui",
+    "printed_ipod.app",
+]
+forbidden_modules = ["printkit"]
