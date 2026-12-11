@@ -11,3 +11,6 @@ fix:
 
 fake-print:
     uv run python -m printed_ipod.printing.fake_print
+
+play *args:
+    uv run python -m printed_ipod.player.demo {{args}}

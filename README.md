@@ -7,7 +7,12 @@ uv sync
 cp .env.example .env    # PRINTER_BACKEND=fake writes PNGs to out/
 just check              # ruff format, ruff lint, ty, import-linter, pytest
 just fake-print         # sends a 480x384 test frame through printkit, prints the PNG path
+just play               # plays the first library track (or a given mp3) for 5 s, prints the position
 ```
+
+### Audio on the Pi 5
+
+The Pi 5 has no headphone jack; sound goes out over HDMI. Add your user to the `audio` group (`sudo usermod -aG audio $USER`, then log in again) and connect an HDMI screen or receiver with speakers before starting playback. HDMI0 is the default; for HDMI1 set `AUDIODEV=hdmi:CARD=vc4hdmi1`. Without an audio output, run with `SDL_AUDIODRIVER=dummy` (no sound, position still advances).
 
 ### References
 - https://music.apple.com/us/ipod
