@@ -69,3 +69,16 @@ source_modules = [
     "printed_ipod.app",
 ]
 forbidden_modules = ["printkit"]
+
+[[tool.importlinter.contracts]]
+name = "state and reducer stay pure"
+type = "forbidden"
+source_modules = [
+    "printed_ipod.app.state",
+    "printed_ipod.app.reducer",
+]
+forbidden_modules = [
+    "printed_ipod.player",
+    "printed_ipod.ui",
+    "printed_ipod.printing",
+]

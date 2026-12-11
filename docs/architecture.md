@@ -47,15 +47,38 @@ class Action(Enum):
 
 ```python
 @dataclass(frozen=True)
+class Screen:
+    name: ScreenName            # home, songs, playlists, playlist, artists, artist,
+                                # settings, backlight_timer, about, now_playing
+    key: str = ""               # playlist or artist name
+    selected: int = 0
+    top: int = 0                # first visible row
+
+@dataclass(frozen=True)
 class State:
     stack: tuple[Screen, ...]   # navigation stack, top is visible
-    selected: int               # row in current list
-    now_playing: Track | None
+    queue: tuple[Track, ...]
+    index: int
     playing: bool
     position_s: float
+    # properties: selected, top (from stack[-1]), now_playing (queue[index] or None)
 
 def reduce(state: State, action: Action, library: Library) -> State: ...
 ```
+
+Code lives in `app/state.py` and `app/reducer.py`. Each stack entry keeps its own `selected` and `top`, so going back restores the parent row. The reducer needs the queue to find the previous track. The reducer sees the library and tracks only through Protocols in `app/state.py` (`LibraryLike`, `PlaylistLike`, `TrackLike`), and an import-linter contract keeps `app.state` and `app.reducer` free of `player`, `ui` and `printing`. `rows(screen, library)` gives the plain row labels the reducer navigates; drawing them is the UI's job.
+
+Menus follow the Figma frames. Home: Playlists, Artists, Songs, Settings. Settings: About, Shuffle, Repeat, Backlight Timer, Clicker, Reset All Settings. Backlight Timer: Off, 1 Second, 2 Seconds, 3 Seconds, 5 Seconds, Always On. Shuffle, Repeat, Clicker, Reset and the Backlight Timer options are decorative.
+
+| Action | Lists | Now Playing | About | Home |
+| --- | --- | --- | --- | --- |
+| UP / DOWN | move one row, no wrap; the six-row window scrolls only to keep the row visible | nothing | nothing | move |
+| SELECT | open the row; a track sets the queue to that list, starts playing at 0 s and opens Now Playing | nothing | nothing | open |
+| BACK | pop | previous track (first track restarts), position 0, play/pause unchanged | pop | nothing |
+| MENU | pop | pop | pop | nothing |
+| PLAY_PAUSE | toggle if something is queued | same | same | same |
+
+Empty lists ignore UP, DOWN and SELECT. `position_s` is set by the app from the player, not by the reducer.
 
 Playback is a side effect run by the app after the reducer, via a small `Player` protocol in `player/playback.py`. `pygame.mixer` is enough for MP3 on the Pi (`MixerPlayer`).
 
