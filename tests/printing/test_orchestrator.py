@@ -24,6 +24,7 @@ class FakeClock:
 class FakeExecutor(Executor):
     def __init__(self):
         self.jobs = []
+        self.shutdowns = []
 
     def submit(self, fn, /, *args, **kwargs):
         future = Future()
@@ -37,6 +38,9 @@ class FakeExecutor(Executor):
             future.set_result(fn(*args))
         except Exception as error:
             future.set_exception(error)
+
+    def shutdown(self, wait=True, **_):
+        self.shutdowns.append(wait)
 
 
 class Printer:
@@ -193,3 +197,9 @@ def test_from_env_defaults():
     orchestrator = PrintOrchestrator.from_env(Printer(), environ={})
     assert orchestrator.quiet_ms == 600
     assert orchestrator.max_wait_ms == 2000
+
+
+def test_close_waits_for_worker():
+    orchestrator, _, executor, _ = make()
+    orchestrator.close()
+    assert executor.shutdowns == [True]

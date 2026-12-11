@@ -96,6 +96,12 @@ def previous(state: State) -> State:
     return replace(state, index=max(state.index - 1, 0), position_s=0.0)
 
 
+def next_track(state: State) -> State:
+    if state.index + 1 < len(state.queue):
+        return replace(state, index=state.index + 1, position_s=0.0)
+    return replace(state, playing=False, position_s=0.0)
+
+
 def reduce(state: State, action: Action, library: LibraryLike) -> State:
     on_now_playing = state.stack[-1].name == "now_playing"
     match action:

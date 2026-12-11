@@ -13,6 +13,10 @@ async def print_image(image: Image.Image, settings: PrinterSettings | None = Non
         return await printer.print(receipt)
 
 
+def print_frame(image: Image.Image) -> Path | None:
+    return asyncio.run(print_image(image))
+
+
 def sample_frame() -> Image.Image:
     image = Image.new("1", FRAME_SIZE, 1)
     draw = ImageDraw.Draw(image)

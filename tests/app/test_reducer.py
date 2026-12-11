@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from printed_ipod.app.reducer import VISIBLE_ROWS, reduce, rows
+from printed_ipod.app.reducer import VISIBLE_ROWS, next_track, reduce, rows
 from printed_ipod.app.state import Screen, State
 from printed_ipod.input.actions import Action
 from printed_ipod.player.library import Library, Playlist, Track
@@ -284,3 +284,19 @@ def test_play_pause_toggles_on_every_screen(screen):
     assert not paused.playing
     assert paused.stack == state.stack
     assert reduce(paused, Action.PLAY_PAUSE, LIBRARY).playing
+
+
+def test_next_track_moves_to_the_following_track():
+    state = next_track(playing(index=3, position_s=60.0))
+
+    assert state.index == 4
+    assert state.position_s == 0.0
+    assert state.playing
+
+
+def test_next_track_on_last_track_stops_rewound():
+    state = next_track(playing(index=len(SONGS) - 1, position_s=60.0))
+
+    assert state.index == len(SONGS) - 1
+    assert state.position_s == 0.0
+    assert not state.playing
