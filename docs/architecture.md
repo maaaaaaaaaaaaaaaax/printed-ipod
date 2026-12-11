@@ -117,12 +117,17 @@ sequenceDiagram
 
 ```python
 class PrintOrchestrator:
-    def __init__(self, print_image, *, quiet_ms=600, max_wait_ms=2000): ...
-    def submit(self, render: Callable[[], Image]) -> None:
-        """Remember only the newest render callable and (re)start the timer."""
+    def __init__(self, print_image, *, quiet_ms=600, max_wait_ms=2000,
+                 clock=time.monotonic, executor=None): ...
+    @classmethod
+    def from_env(cls, print_image, environ=os.environ) -> PrintOrchestrator: ...
+    def submit(self, render: Callable[[], Image]) -> None: ...  # keep newest, restart quiet timer
+    def tick(self) -> None: ...                                 # called every main loop pass
 ```
 
-Both delays are settings (`PRINTED_IPOD_QUIET_MS`, `PRINTED_IPOD_MAX_WAIT_MS`). The orchestrator receives the render callable instead of an image so the frame is drawn from the state at print time, not at submit time.
+Both delays are settings (`PRINTED_IPOD_QUIET_MS`, `PRINTED_IPOD_MAX_WAIT_MS`), read by `from_env` from the process environment with the defaults above. Unlike the `PRINTER_*` settings, printkit does not pick them up from `.env`, so the app must load `.env` or export them. The orchestrator receives the render callable instead of an image so the frame is drawn from the state at print time, not at submit time.
+
+It lives in `printing/orchestrator.py` and does not import `printkit`; it only knows a synchronous `print_image(image)`. The app wraps the async printkit call (`asyncio.run`) when wiring it up. There are no timer threads: like the keyboard and the player, the orchestrator is polled. `tick()` prints when nothing is in flight, a render is pending, and either `quiet_ms` passed since the last submit or `max_wait_ms` since the first. `render()` runs on the caller's thread inside `tick()`; the image is printed on a single worker thread, so a slow printer does not block input or audio. Submits while a print is in flight just replace the pending render, so they merge into one follow-up. A failed print raises from the next `tick()`. Tests inject a fake `clock` and `executor`, so they never sleep.
 
 ## UI engine
 
