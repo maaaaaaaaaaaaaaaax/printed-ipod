@@ -21,7 +21,7 @@ An art project: an MP3 player for a Raspberry Pi 5 whose only screen is an Epson
 
 ## Screens
 
-Home, Songs, Playlists, Artists, Settings (About, Backlight Timer), Now Playing.
+Home, Songs, Playlists, Artists, Settings (About), Now Playing.
 
 ## Rules
 

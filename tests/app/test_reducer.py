@@ -64,22 +64,7 @@ def test_selected_and_now_playing_come_from_stack_and_queue():
 
 def test_menu_rows_match_designs():
     assert rows(Screen("home"), LIBRARY) == ("Playlists", "Artists", "Songs", "Settings")
-    assert rows(Screen("settings"), LIBRARY) == (
-        "About",
-        "Shuffle",
-        "Repeat",
-        "Backlight Timer",
-        "Clicker",
-        "Reset All Settings",
-    )
-    assert rows(Screen("backlight_timer"), LIBRARY) == (
-        "Off",
-        "1 Second",
-        "2 Seconds",
-        "3 Seconds",
-        "5 Seconds",
-        "Always On",
-    )
+    assert rows(Screen("settings"), LIBRARY) == ("About",)
 
 
 def test_library_rows():
@@ -151,18 +136,10 @@ def test_select_on_artists_opens_artist():
     assert state.stack[-1] == Screen("artist", "Solo")
 
 
-@pytest.mark.parametrize(("row", "target"), [(0, "about"), (3, "backlight_timer")])
-def test_select_on_settings_opens_screen(row, target):
-    state = run(at(Screen("settings", selected=row)), Action.SELECT)
+def test_select_on_settings_opens_about():
+    state = run(at(Screen("settings")), Action.SELECT)
 
-    assert state.stack[-1] == Screen(target)
-
-
-@pytest.mark.parametrize("row", [1, 2, 4, 5])
-def test_select_on_decorative_settings_does_nothing(row):
-    state = at(Screen("settings", selected=row))
-
-    assert reduce(state, Action.SELECT, LIBRARY) == state
+    assert state.stack[-1] == Screen("about")
 
 
 @pytest.mark.parametrize(
@@ -203,7 +180,7 @@ def test_back_and_menu_on_home_do_nothing(action):
     assert reduce(State(), action, LIBRARY) == State()
 
 
-@pytest.mark.parametrize("name", ["about", "backlight_timer", "playlist", "artist"])
+@pytest.mark.parametrize("name", ["about", "playlist", "artist"])
 @pytest.mark.parametrize("action", [Action.BACK, Action.MENU])
 def test_back_and_menu_pop_from_any_menu(name, action):
     state = at(Screen("settings"), Screen(name, "mix"))
@@ -249,12 +226,6 @@ def test_moves_and_select_do_nothing_on_now_playing_and_about(name, action):
     assert reduce(state, action, LIBRARY) == state
 
 
-def test_select_on_backlight_option_does_nothing():
-    state = at(Screen("settings"), Screen("backlight_timer", selected=5))
-
-    assert reduce(state, Action.SELECT, LIBRARY) == state
-
-
 def test_play_pause_toggles():
     paused = run(playing(), Action.PLAY_PAUSE)
     assert not paused.playing
@@ -283,7 +254,6 @@ SCREENS = [
     Screen("artists"),
     Screen("artist", "Band"),
     Screen("settings"),
-    Screen("backlight_timer"),
     Screen("about"),
     Screen("now_playing"),
 ]

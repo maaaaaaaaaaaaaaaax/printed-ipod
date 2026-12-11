@@ -10,7 +10,6 @@ type ScreenName = Literal[
     "artists",
     "artist",
     "settings",
-    "backlight_timer",
     "about",
     "now_playing",
 ]
@@ -19,6 +18,10 @@ type ScreenName = Literal[
 class TrackLike(Protocol):
     @property
     def title(self) -> str: ...
+    @property
+    def artist(self) -> str: ...
+    @property
+    def album(self) -> str: ...
     @property
     def length_s(self) -> float: ...
 
