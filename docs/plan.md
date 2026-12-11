@@ -36,6 +36,6 @@ Each step becomes one issue. Do them in order.
     Requires: `gpiozero` input emitting the same Actions, debounce, wiring notes.
 
 ## Notes
-- Test music: Kevin MacLeod / Incompetech (https://incompetech.com), CC BY. Download 15 to 20 tracks across several artists and albums, include one long title and one with missing tags. Credit him wherever the project is shown.
+- Test music: the royalty-free tracks in `assets/audio/`, tagged across several artists and albums, with one long title, one track without album and one without tags. The library tests use them as fixtures. Credit the artists wherever the project is shown.
 
 - Font: ChiKareGo2 by Giles Booth, CC BY (https://www.pentacom.jp/pentacom/bitfontmaker2/gallery/?id=3780). Commit the TTF under src/printed_ipod/ui/fonts/ with its license note. Draw with antialiasing off, at the size where one font pixel equals one canvas pixel.

@@ -5,6 +5,7 @@ description = "An iPod Classic style MP3 player whose screen is a receipt printe
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
+    "mutagen>=1.48.1",
     "pillow>=11.0",
     "printkit @ git+https://github.com/maaaaaaaaaaaaaaaax/ecpos-starter",
 ]
