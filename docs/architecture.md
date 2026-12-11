@@ -49,7 +49,7 @@ class Action(Enum):
 @dataclass(frozen=True)
 class Screen:
     name: ScreenName            # home, songs, playlists, playlist, artists, artist,
-                                # settings, backlight_timer, about, now_playing
+                                # settings, about, now_playing
     key: str = ""               # playlist or artist name
     selected: int = 0
     top: int = 0                # first visible row
@@ -68,7 +68,7 @@ def reduce(state: State, action: Action, library: Library) -> State: ...
 
 Code lives in `app/state.py` and `app/reducer.py`. Each stack entry keeps its own `selected` and `top`, so going back restores the parent row. The reducer needs the queue to find the previous track. The reducer sees the library and tracks only through Protocols in `app/state.py` (`LibraryLike`, `PlaylistLike`, `TrackLike`), and an import-linter contract keeps `app.state` and `app.reducer` free of `player`, `ui` and `printing`. `rows(screen, library)` gives the plain row labels the reducer navigates; drawing them is the UI's job.
 
-Menus follow the Figma frames. Home: Playlists, Artists, Songs, Settings. Settings: About, Shuffle, Repeat, Backlight Timer, Clicker, Reset All Settings. Backlight Timer: Off, 1 Second, 2 Seconds, 3 Seconds, 5 Seconds, Always On. Shuffle, Repeat, Clicker, Reset and the Backlight Timer options are decorative.
+Menus follow the Figma frames. Home: Playlists, Artists, Songs, Settings. Settings has only About for now; the Figma Shuffle, Repeat, Backlight Timer, Clicker and Reset rows are left out.
 
 | Action | Lists | Now Playing | About | Home |
 | --- | --- | --- | --- | --- |
@@ -159,11 +159,19 @@ Drawing rules:
 - All sizes and offsets are constants in `ui/theme.py`.
 - Snapshot tests compare pixels exactly with `tests/ui/snapshots/*.png`. Regenerate them only for an intended design change: `UPDATE_SNAPSHOTS=1 uv run pytest tests/ui`.
 
-```python
-class Screen(Protocol):
-    def render(self, state: State, library: Library) -> Image: ...
+Screens live in `ui/screens.py`. They are pure functions on prepared view data and return the 160x128 canvas:
+
+```
+home(rows, selected, playing)                         # "iPod" header, rows from y=21
+list_screen(title, playing, rows, selected, top)      # every list: Songs, Playlists, Playlist, Artists, Artist, Settings
+now_playing(track, number, count, position_s, playing)
+about(playing, lines)                                 # centered text lines, 18 px apart, at most six
 ```
 
-Screens: `home`, `list` (one implementation reused for Songs, Playlists, Artists, Backlight Timer, Settings), `now_playing`, `about`. A list screen shows six rows (108 px / 18 px) and scrolls the window with `selected`. Pure black and white, so dither is `threshold`; no grey to lose.
+`rows` are `Row(text, chevron)`. A list shows six rows (108 px / 18 px) from `top`, the window moved by the reducer. With more than six rows the rows are 153 px wide and the scrollbar sits at x=156; otherwise rows are full width and there is no scrollbar. Home, Playlists, Artists and Settings rows have a chevron; track lists do not. The header shows no icon while nothing is queued, otherwise play or pause from `playing`.
+
+`app/render.py` maps a `State` to a screen: `render(state, library, about=ABOUT_LINES) -> Image` builds the view data from the library (via `reducer.rows`) and the state, then upscales once to 480x384. It is the screen protocol: `app` may import `ui`, while `app.state` and `app.reducer` stay free of it. Titles come from the screen (`Songs`, `Playlists`, ...) or its key (playlist or artist name). Screens are dynamic: rows, track details and the song position all come from the library scanned from `assets/audio` and the current state. Now Playing reads `title`, `artist`, `album` and `length_s` from `state.now_playing`, so `TrackLike` has all four; with an empty queue it draws only the header. `ABOUT_LINES` is the About text, a placeholder plus the music and font credits; pass `about` to change it.
+
+Snapshot tests in `tests/ui/test_frames.py` rebuild each Figma frame from a `State` and a small fake library with the Figma names. Settings and About follow the reduced design above, not the Figma frames. Pure black and white, so dither is `threshold`; no grey to lose.
 
 Printed frames are snapshots: the Now Playing timeline shows the position at print time, not live.
