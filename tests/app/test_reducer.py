@@ -1,0 +1,316 @@
+import dataclasses
+from pathlib import Path
+
+import pytest
+
+from printed_ipod.app.reducer import VISIBLE_ROWS, reduce, rows
+from printed_ipod.app.state import Screen, State
+from printed_ipod.input.actions import Action
+from printed_ipod.player.library import Library, Playlist, Track
+
+
+def track(title, artist="Band"):
+    return Track(path=Path(f"{title}.mp3"), title=title, artist=artist, album="", length_s=60.0)
+
+
+SONGS = tuple(track(f"Song {i}", "Solo" if i == 0 else "Band") for i in range(8))
+LIBRARY = Library(
+    songs=SONGS,
+    artists={"Band": SONGS[1:], "Solo": SONGS[:1]},
+    playlists=(Playlist("mix", (SONGS[2], SONGS[5])), Playlist("empty", ())),
+)
+EMPTY = Library(songs=(), artists={}, playlists=())
+
+
+def at(*screens, **fields):
+    return State(stack=(Screen("home"), *screens), **fields)
+
+
+def run(state, *actions, library=LIBRARY):
+    for action in actions:
+        state = reduce(state, action, library)
+    return state
+
+
+def playing(index=3, **fields):
+    return at(
+        Screen("songs"), Screen("now_playing"), queue=SONGS, index=index, playing=True, **fields
+    )
+
+
+def test_default_state_is_home_with_nothing_playing():
+    state = State()
+
+    assert state.stack == (Screen("home"),)
+    assert state.selected == 0
+    assert state.top == 0
+    assert state.now_playing is None
+    assert not state.playing
+    assert state.position_s == 0.0
+
+
+def test_state_is_frozen():
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        State().playing = True  # ty: ignore[invalid-assignment]
+
+
+def test_selected_and_now_playing_come_from_stack_and_queue():
+    state = State(stack=(Screen("songs", selected=4, top=2),), queue=SONGS, index=1)
+
+    assert state.selected == 4
+    assert state.top == 2
+    assert state.now_playing == SONGS[1]
+
+
+def test_menu_rows_match_designs():
+    assert rows(Screen("home"), LIBRARY) == ("Playlists", "Artists", "Songs", "Settings")
+    assert rows(Screen("settings"), LIBRARY) == (
+        "About",
+        "Shuffle",
+        "Repeat",
+        "Backlight Timer",
+        "Clicker",
+        "Reset All Settings",
+    )
+    assert rows(Screen("backlight_timer"), LIBRARY) == (
+        "Off",
+        "1 Second",
+        "2 Seconds",
+        "3 Seconds",
+        "5 Seconds",
+        "Always On",
+    )
+
+
+def test_library_rows():
+    assert rows(Screen("songs"), LIBRARY) == tuple(song.title for song in SONGS)
+    assert rows(Screen("playlists"), LIBRARY) == ("mix", "empty")
+    assert rows(Screen("playlist", "mix"), LIBRARY) == ("Song 2", "Song 5")
+    assert rows(Screen("artists"), LIBRARY) == ("Band", "Solo")
+    assert rows(Screen("artist", "Solo"), LIBRARY) == ("Song 0",)
+
+
+@pytest.mark.parametrize("name", ["about", "now_playing"])
+def test_screens_without_rows(name):
+    assert rows(Screen(name), LIBRARY) == ()
+
+
+def test_down_and_up_move_selection():
+    state = run(State(), Action.DOWN, Action.DOWN, Action.UP)
+
+    assert state.selected == 1
+
+
+def test_selection_is_clamped():
+    assert run(State(), Action.UP).selected == 0
+    assert run(State(), *[Action.DOWN] * 10).selected == 3
+
+
+def test_window_scrolls_down_to_keep_selection_visible():
+    state = run(at(Screen("songs")), *[Action.DOWN] * 7)
+
+    assert state.selected == 7
+    assert state.top == 7 - (VISIBLE_ROWS - 1)
+
+
+def test_window_scrolls_up_only_past_its_top():
+    state = run(at(Screen("songs")), *[Action.DOWN] * 7, *[Action.UP] * 2)
+    assert (state.selected, state.top) == (5, 2)
+
+    state = run(state, *[Action.UP] * 4)
+    assert (state.selected, state.top) == (1, 1)
+
+
+@pytest.mark.parametrize("action", [Action.UP, Action.DOWN, Action.SELECT])
+def test_empty_list_ignores_moves_and_select(action):
+    state = at(Screen("songs"))
+
+    assert reduce(state, action, EMPTY) == state
+
+
+@pytest.mark.parametrize(
+    ("row", "target"),
+    [(0, "playlists"), (1, "artists"), (2, "songs"), (3, "settings")],
+)
+def test_select_on_home_opens_list(row, target):
+    state = run(State(stack=(Screen("home", selected=row),)), Action.SELECT)
+
+    assert state.stack[-1] == Screen(target)
+    assert state.stack[0].selected == row
+
+
+def test_select_on_playlists_opens_playlist():
+    state = run(at(Screen("playlists")), Action.SELECT)
+
+    assert state.stack[-1] == Screen("playlist", "mix")
+
+
+def test_select_on_artists_opens_artist():
+    state = run(at(Screen("artists", selected=1)), Action.SELECT)
+
+    assert state.stack[-1] == Screen("artist", "Solo")
+
+
+@pytest.mark.parametrize(("row", "target"), [(0, "about"), (3, "backlight_timer")])
+def test_select_on_settings_opens_screen(row, target):
+    state = run(at(Screen("settings", selected=row)), Action.SELECT)
+
+    assert state.stack[-1] == Screen(target)
+
+
+@pytest.mark.parametrize("row", [1, 2, 4, 5])
+def test_select_on_decorative_settings_does_nothing(row):
+    state = at(Screen("settings", selected=row))
+
+    assert reduce(state, Action.SELECT, LIBRARY) == state
+
+
+@pytest.mark.parametrize(
+    ("screen", "queue", "index"),
+    [
+        (Screen("songs", selected=4), SONGS, 4),
+        (Screen("playlist", "mix", selected=1), (SONGS[2], SONGS[5]), 1),
+        (Screen("artist", "Band", selected=2), SONGS[1:], 2),
+    ],
+)
+def test_select_on_track_starts_queue_and_opens_now_playing(screen, queue, index):
+    state = run(at(screen, position_s=12.0), Action.SELECT)
+
+    assert state.stack[-1] == Screen("now_playing")
+    assert state.stack[-2] == screen
+    assert state.queue == queue
+    assert state.index == index
+    assert state.playing
+    assert state.position_s == 0.0
+
+
+@pytest.mark.parametrize("action", [Action.BACK, Action.MENU])
+def test_back_and_menu_pop_list(action):
+    state = reduce(at(Screen("songs", selected=7, top=2)), action, LIBRARY)
+
+    assert state.stack == (Screen("home"),)
+
+
+def test_back_restores_parent_selection():
+    state = run(State(), Action.DOWN, Action.DOWN, Action.SELECT, Action.DOWN, Action.BACK)
+
+    assert state.stack == (Screen("home", selected=2),)
+    assert state.selected == 2
+
+
+@pytest.mark.parametrize("action", [Action.BACK, Action.MENU])
+def test_back_and_menu_on_home_do_nothing(action):
+    assert reduce(State(), action, LIBRARY) == State()
+
+
+@pytest.mark.parametrize("name", ["about", "backlight_timer", "playlist", "artist"])
+@pytest.mark.parametrize("action", [Action.BACK, Action.MENU])
+def test_back_and_menu_pop_from_any_menu(name, action):
+    state = at(Screen("settings"), Screen(name, "mix"))
+
+    assert reduce(state, action, LIBRARY).stack == (Screen("home"), Screen("settings"))
+
+
+def test_back_on_now_playing_goes_to_previous_track():
+    state = run(playing(index=3, position_s=30.0), Action.BACK)
+
+    assert state.index == 2
+    assert state.position_s == 0.0
+    assert state.stack[-1] == Screen("now_playing")
+    assert state.playing
+
+
+def test_back_on_first_track_restarts_it():
+    state = run(playing(index=0, position_s=30.0), Action.BACK)
+
+    assert state.index == 0
+    assert state.position_s == 0.0
+
+
+def test_back_on_now_playing_keeps_paused():
+    state = run(dataclasses.replace(playing(), playing=False), Action.BACK)
+
+    assert not state.playing
+
+
+def test_menu_on_now_playing_goes_back_to_list():
+    state = run(playing(), Action.MENU)
+
+    assert state.stack == (Screen("home"), Screen("songs"))
+    assert state.now_playing == SONGS[3]
+    assert state.playing
+
+
+@pytest.mark.parametrize("name", ["now_playing", "about"])
+@pytest.mark.parametrize("action", [Action.UP, Action.DOWN, Action.SELECT])
+def test_moves_and_select_do_nothing_on_now_playing_and_about(name, action):
+    state = dataclasses.replace(playing(), stack=(Screen("home"), Screen(name)))
+
+    assert reduce(state, action, LIBRARY) == state
+
+
+def test_select_on_backlight_option_does_nothing():
+    state = at(Screen("settings"), Screen("backlight_timer", selected=5))
+
+    assert reduce(state, Action.SELECT, LIBRARY) == state
+
+
+def test_play_pause_toggles():
+    paused = run(playing(), Action.PLAY_PAUSE)
+    assert not paused.playing
+
+    assert run(paused, Action.PLAY_PAUSE).playing
+
+
+def test_play_pause_without_queue_does_nothing():
+    assert reduce(State(), Action.PLAY_PAUSE, LIBRARY) == State()
+
+
+def test_reduce_does_not_change_input_state():
+    state = playing()
+    before = dataclasses.replace(state)
+
+    run(state, *Action)
+
+    assert state == before
+
+
+SCREENS = [
+    Screen("home"),
+    Screen("songs"),
+    Screen("playlists"),
+    Screen("playlist", "mix"),
+    Screen("artists"),
+    Screen("artist", "Band"),
+    Screen("settings"),
+    Screen("backlight_timer"),
+    Screen("about"),
+    Screen("now_playing"),
+]
+
+
+@pytest.mark.parametrize("screen", SCREENS, ids=lambda screen: screen.name)
+@pytest.mark.parametrize("action", list(Action), ids=lambda action: action.name)
+def test_every_action_on_every_screen(screen, action):
+    stack = (screen,) if screen.name == "home" else (Screen("home"), screen)
+    state = State(stack=stack, queue=SONGS, index=2, playing=True)
+
+    result = reduce(state, action, LIBRARY)
+
+    assert isinstance(result, State)
+    assert result.stack
+    assert result.stack[0].name == "home"
+    assert 0 <= result.selected < max(1, len(rows(result.stack[-1], LIBRARY)))
+    assert result.top <= result.selected < result.top + VISIBLE_ROWS
+
+
+@pytest.mark.parametrize("screen", SCREENS, ids=lambda screen: screen.name)
+def test_play_pause_toggles_on_every_screen(screen):
+    stack = (screen,) if screen.name == "home" else (Screen("home"), screen)
+    state = State(stack=stack, queue=SONGS, index=2, playing=True)
+
+    paused = reduce(state, Action.PLAY_PAUSE, LIBRARY)
+
+    assert not paused.playing
+    assert paused.stack == state.stack
+    assert reduce(paused, Action.PLAY_PAUSE, LIBRARY).playing
