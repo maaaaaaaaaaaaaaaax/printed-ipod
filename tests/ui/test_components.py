@@ -33,8 +33,7 @@ def rects_bitmap(width: int, height: int, filled: list, holes: list) -> list[str
 
     return [
         "".join(
-            "#" if inside(x, y, filled) and not inside(x, y, holes) else "."
-            for x in range(width)
+            "#" if inside(x, y, filled) and not inside(x, y, holes) else "." for x in range(width)
         )
         for y in range(height)
     ]
@@ -133,6 +132,11 @@ def test_menu_row_snapshots(assert_snapshot, name, kwargs):
 )
 def test_thumb_matches_figma_variants(position, total, expected):
     assert thumb(position, total, 6) == expected
+
+
+@pytest.mark.parametrize("total", [0, 3, 6])
+def test_thumb_fills_track_when_everything_fits(total):
+    assert thumb(0, total, 6) == (1, 107)
 
 
 @pytest.mark.parametrize(

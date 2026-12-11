@@ -21,7 +21,7 @@ The Pi 5 has no headphone jack; sound goes out over HDMI. Add your user to the `
 
 ## Fonts
 
-- **ChiKareGo2** by Giles Booth, via [BitFontMaker2](https://www.pentacom.jp/pentacom/bitfontmaker2/gallery/?id=3780), licensed under [CC BY](https://creativecommons.org/licenses/by/4.0/). Used unmodified.
+- **ChiKareGo2** by Giles Booth, via [BitFontMaker2](https://www.pentacom.jp/pentacom/bitfontmaker2/gallery/?id=3780), licensed under [CC BY](https://creativecommons.org/licenses/by/4.0/). Used unmodified. The UI loads it from `src/printed_ipod/ui/fonts/` (license note in `LICENSE.md` there).
 
 ## Music
 

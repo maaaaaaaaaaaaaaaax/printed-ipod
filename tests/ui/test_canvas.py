@@ -33,8 +33,10 @@ def test_text_is_pure_black_and_white():
     draw.fontmode = "1"
     draw.text((0, 0), "Playlists", font=font(), fill=0)
 
-    assert canvas.convert("L").getcolors() is not None
-    assert {color for _, color in canvas.convert("L").getcolors()} == {0, 255}
+    colors = canvas.convert("L").getcolors()
+
+    assert colors is not None
+    assert {color for _, color in colors} == {0, 255}
 
 
 def test_font_pixel_is_one_canvas_pixel():

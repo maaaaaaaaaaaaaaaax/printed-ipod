@@ -47,13 +47,12 @@ def drawer(image: Image.Image) -> ImageDraw.ImageDraw:
 
 def draw_text(
     draw: ImageDraw.ImageDraw,
-    left: int,
-    y: int,
-    width: int,
+    box: tuple[int, int, int],
     text: str,
     fill: int,
     align: str = "left",
 ) -> None:
+    left, y, width = box
     text = fit(text, width)
     x = left
     if align == "center":

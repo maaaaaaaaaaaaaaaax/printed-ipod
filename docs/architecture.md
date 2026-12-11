@@ -137,15 +137,27 @@ flowchart LR
     out --> printkit[printkit image, threshold dither]
 ```
 
-Components mirror the Figma component set, one function each:
+Components mirror the Figma component set, one function each in `ui/components.py`. Each returns a new mode "1" image of its Figma size; screens paste them onto the canvas:
 
 ```
-header(title, playing)            # "iPod / Screen header"
-menu_row(text, selected)          # "iPod / Menu row" (Default, Selected)
-scrollbar(position, total, shown) # "iPod / Scrollbar"
-track_details(track)              # "iPod / Track details"
-timeline(position_s, length_s)    # "iPod / Playback timeline"
+header(title, playing)                  # "iPod / Screen header", 160x20; playing: True play, False pause, None no icon
+menu_row(text, selected, *, width=160, chevron=False, value=None)
+                                        # "iPod / Menu row" (Default, Selected), width x 18
+scrollbar(position, total, shown)       # "iPod / Scrollbar", 4x108
+track_details(track, number, count)     # "iPod / Track details", 160x76; number/count give "1,019 of 1,029"
+timeline(position_s, length_s)          # "iPod / Playback timeline", 160x32
 ```
+
+`track_details` takes any object with `title`, `artist` and `album` (a ui protocol), so `ui` does not import `player`.
+
+Drawing rules:
+
+- Text uses ChiKareGo2 (`ui/fonts/`, CC BY) at size 16, where one font pixel is one canvas pixel, with `fontmode = "1"`. Every text uses this size, including the smaller Figma position line.
+- Figma colours map to 1-bit: the light background and progress track become white; ink and the selected row become black (white text on a selected row). The scrollbar track becomes a 50% checkerboard so the black thumb stays visible.
+- Text too wide for its box ends in "..." (the font has no ellipsis glyph), via one shared helper in `ui/canvas.py`.
+- Scrollbar thumb: the track is rows 1-107. If every item fits (`total <= shown`) the thumb fills the track; otherwise its height is `max(4, round(107 * shown / total))` and it moves in proportion to `position / (total - shown)`.
+- All sizes and offsets are constants in `ui/theme.py`.
+- Snapshot tests compare pixels exactly with `tests/ui/snapshots/*.png`. Regenerate them only for an intended design change: `UPDATE_SNAPSHOTS=1 uv run pytest tests/ui`.
 
 ```python
 class Screen(Protocol):

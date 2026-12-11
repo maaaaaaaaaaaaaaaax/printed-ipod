@@ -54,7 +54,7 @@ def header(title: str, playing: bool | None) -> Image.Image:
     image = new_canvas(WIDTH, HEADER_HEIGHT)
     draw = drawer(image)
     title_width = WIDTH - 2 * HEADER_TITLE_INSET
-    draw_text(draw, HEADER_TITLE_INSET, HEADER_TEXT_Y, title_width, title, BLACK, "center")
+    draw_text(draw, (HEADER_TITLE_INSET, HEADER_TEXT_Y, title_width), title, BLACK, "center")
     if playing is not None:
         icon = icons.PLAY if playing else icons.PAUSE
         icons.stamp(image, icon, HEADER_ICON_X, HEADER_ICON_Y, BLACK)
@@ -84,17 +84,19 @@ def menu_row(
         right -= ROW_GAP
     if value is not None:
         value_width = text_width(value)
-        draw_text(draw, right - value_width, ROW_TEXT_Y, value_width, value, ink)
+        draw_text(draw, (right - value_width, ROW_TEXT_Y, value_width), value, ink)
         right -= value_width + ROW_GAP
-    draw_text(draw, ROW_PADDING_LEFT, ROW_TEXT_Y, right - ROW_PADDING_LEFT, text, ink)
+    draw_text(draw, (ROW_PADDING_LEFT, ROW_TEXT_Y, right - ROW_PADDING_LEFT), text, ink)
     return image
 
 
 def thumb(position: int, total: int, shown: int) -> tuple[int, int]:
     track = SCROLLBAR_HEIGHT - SCROLLBAR_INSET
-    height = max(SCROLLBAR_MIN_THUMB, round(track * shown / total))
     hidden = total - shown
-    offset = round((track - height) * position / hidden) if hidden > 0 else 0
+    if hidden <= 0:
+        return SCROLLBAR_INSET, track
+    height = max(SCROLLBAR_MIN_THUMB, round(track * shown / total))
+    offset = round((track - height) * position / hidden)
     return SCROLLBAR_INSET + offset, height
 
 
@@ -113,12 +115,11 @@ def track_details(track: TrackInfo, number: int, count: int) -> Image.Image:
     image = new_canvas(WIDTH, TRACK_DETAILS_HEIGHT)
     draw = drawer(image)
     position = f"{number:,} of {count:,}"
-    draw_text(
-        draw, TRACK_DETAILS_X, TRACK_DETAILS_POSITION_Y, TRACK_DETAILS_WIDTH, position, BLACK
-    )
+    position_box = (TRACK_DETAILS_X, TRACK_DETAILS_POSITION_Y, TRACK_DETAILS_WIDTH)
+    draw_text(draw, position_box, position, BLACK)
     for index, line in enumerate((track.title, track.artist, track.album)):
         y = TRACK_DETAILS_FIRST_LINE_Y + index * TRACK_DETAILS_LINE_PITCH
-        draw_text(draw, TRACK_DETAILS_X, y, TRACK_DETAILS_WIDTH, line, BLACK, "center")
+        draw_text(draw, (TRACK_DETAILS_X, y, TRACK_DETAILS_WIDTH), line, BLACK, "center")
     return image
 
 
@@ -148,11 +149,12 @@ def timeline(position_s: float, length_s: float) -> Image.Image:
     if filled:
         mask = new_canvas(WIDTH, TIMELINE_HEIGHT, BLACK)
         ImageDraw.Draw(mask).rounded_rectangle(bar, TIMELINE_BAR_RADIUS, fill=WHITE)
-        box = (TIMELINE_X, TIMELINE_BAR_Y, TIMELINE_X + filled, TIMELINE_BAR_Y + TIMELINE_BAR_HEIGHT)
+        right = TIMELINE_X + filled
+        box = (TIMELINE_X, TIMELINE_BAR_Y, right, TIMELINE_BAR_Y + TIMELINE_BAR_HEIGHT)
         image.paste(BLACK, box, mask.crop(box))
     elapsed = max(0.0, min(position_s, length_s))
     remaining = "-" + format_time(max(0.0, length_s) - int(elapsed))
     half = TIMELINE_BAR_WIDTH // 2
-    draw_text(draw, TIMELINE_X, TIMELINE_TEXT_Y, half, format_time(elapsed), BLACK)
-    draw_text(draw, TIMELINE_X + half, TIMELINE_TEXT_Y, half, remaining, BLACK, "right")
+    draw_text(draw, (TIMELINE_X, TIMELINE_TEXT_Y, half), format_time(elapsed), BLACK)
+    draw_text(draw, (TIMELINE_X + half, TIMELINE_TEXT_Y, half), remaining, BLACK, "right")
     return image
