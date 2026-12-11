@@ -14,3 +14,6 @@ fake-print:
 
 play *args:
     uv run python -m printed_ipod.player.demo {{args}}
+
+keys:
+    uv run python -m printed_ipod.input.demo
