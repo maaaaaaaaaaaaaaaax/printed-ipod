@@ -56,3 +56,6 @@ Desktop.ini
 ipod-references/
 ipod-recreated/
 
+
+# Fake printer output
+out/
