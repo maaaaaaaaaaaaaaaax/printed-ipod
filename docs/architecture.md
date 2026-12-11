@@ -98,6 +98,21 @@ The player owns the queue: `play` starts track `index` of a list, `next` and `pr
 
 **Back vs previous track.** LEFT is `BACK` on menus and `previous` on Now Playing. The reducer handles this by looking at the top of the stack; input stays dumb.
 
+## Main loop
+
+`app/loop.py` connects the parts. `App` holds the current `State`, the library, a `Player` and the orchestrator; `run(app, poll)` calls `app.tick(poll())` every 50 ms. Each tick:
+
+1. copies `player.position()` into `state.position_s`;
+2. reduces each Action; if the state changed, runs the playback side effect for that Action and submits `app.frame` (a render of the current state, drawn at print time);
+3. if `player.poll_track_ended()`, applies `next_track(state)` and submits a frame;
+4. calls `orchestrator.tick()`.
+
+Side effects follow the Action: SELECT that opens Now Playing calls `player.play(queue, index)`, BACK on Now Playing calls `player.previous()` (then `pause()` if the state is paused, so the player never plays while the state says paused), PLAY_PAUSE calls `pause()` or `resume()`. Actions that leave the state unchanged (UP on the first row) print nothing. The home screen is submitted once at startup.
+
+Track ended is not an Action; `next_track` in `app/reducer.py` is the pure update. With more tracks it moves to the next one at 0 s and the app calls `player.next()`. On the last track playback stops there, rewound: the state is paused at 0 s and the app calls `play(queue, index)` then `pause()`, so PLAY_PAUSE plays the track again and BACK still finds the previous one.
+
+The entry point is `src/printed_ipod/__main__.py` (`just run`), outside `app`: it imports `printing.fake_print`, which imports `printkit`, and import-linter forbids that for `app` even indirectly. It loads the library, builds `MixerPlayer`, `PrintOrchestrator.from_env(print_frame)` and `KeyboardInput`, and runs the loop. Ctrl+C is the way out: it pauses the player, closes the orchestrator and restores the terminal. `just run` passes `.env` to the process with `uv run --env-file .env`, so the `PRINTED_IPOD_*` delays apply.
+
 ## Print orchestrator
 
 Collapses bursts of state changes into one print. Latest state wins; a print in flight never runs twice at once.
@@ -123,11 +138,12 @@ class PrintOrchestrator:
     def from_env(cls, print_image, environ=os.environ) -> PrintOrchestrator: ...
     def submit(self, render: Callable[[], Image]) -> None: ...  # keep newest, restart quiet timer
     def tick(self) -> None: ...                                 # called every main loop pass
+    def close(self) -> None: ...                                # on shutdown: wait for the print in flight
 ```
 
 Both delays are settings (`PRINTED_IPOD_QUIET_MS`, `PRINTED_IPOD_MAX_WAIT_MS`), read by `from_env` from the process environment with the defaults above. Unlike the `PRINTER_*` settings, printkit does not pick them up from `.env`, so the app must load `.env` or export them. The orchestrator receives the render callable instead of an image so the frame is drawn from the state at print time, not at submit time.
 
-It lives in `printing/orchestrator.py` and does not import `printkit`; it only knows a synchronous `print_image(image)`. The app wraps the async printkit call (`asyncio.run`) when wiring it up. There are no timer threads: like the keyboard and the player, the orchestrator is polled. `tick()` prints when nothing is in flight, a render is pending, and either `quiet_ms` passed since the last submit or `max_wait_ms` since the first. `render()` runs on the caller's thread inside `tick()`; the image is printed on a single worker thread, so a slow printer does not block input or audio. Submits while a print is in flight just replace the pending render, so they merge into one follow-up. A failed print raises from the next `tick()`. Tests inject a fake `clock` and `executor`, so they never sleep.
+It lives in `printing/orchestrator.py` and does not import `printkit`; it only knows a synchronous `print_image(image)`. `printing/fake_print.py` wraps the async printkit call in a synchronous `print_frame(image)` (`asyncio.run`). There are no timer threads: like the keyboard and the player, the orchestrator is polled. `tick()` prints when nothing is in flight, a render is pending, and either `quiet_ms` passed since the last submit or `max_wait_ms` since the first. `render()` runs on the caller's thread inside `tick()`; the image is printed on a single worker thread, so a slow printer does not block input or audio. Submits while a print is in flight just replace the pending render, so they merge into one follow-up. A failed print raises from the next `tick()`. `close()` waits for the print in flight and stops the worker; a pending frame that has not started is dropped. Tests inject a fake `clock` and `executor`, so they never sleep.
 
 ## UI engine
 

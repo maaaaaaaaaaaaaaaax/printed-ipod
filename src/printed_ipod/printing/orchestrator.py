@@ -59,6 +59,9 @@ class PrintOrchestrator:
         render, self._pending = self._pending, None
         self._in_flight = self._executor.submit(self.print_image, render())
 
+    def close(self) -> None:
+        self._executor.shutdown(wait=True)
+
     def _due(self) -> bool:
         now = self._clock()
         quiet = (now - self._last) * 1000 >= self.quiet_ms
