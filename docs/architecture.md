@@ -1,0 +1,120 @@
+# printed-ipod: architecture
+
+Reference: [architecture board](https://www.figma.com/board/Rpw6Ed5VNJHiRkEZD2ZqJs/printed-ipod-architecture?node-id=0-1&p=f&t=OAsW7N3bKWH7c2q2-0) | [UI designs](https://www.figma.com/design/AuiJrTFdQvQkiKU37MxMKF/printed-ipod-ui?node-id=0-1&p=f&t=daqKAUOFZ9RHva1D-0) | [iPod reference](https://music.apple.com/us/ipod)
+
+## Shape
+
+Inputs, player and UI all feed the app. The app decides what changed and asks the orchestrator to print. Only the orchestrator knows about `printkit`.
+
+```mermaid
+flowchart LR
+    input --> app
+    player --> app
+    ui --> app
+    app --> orch[print orchestrator]
+    orch --> printkit[printkit: external]
+    assets[assets/audio] -.-> player
+```
+
+## Folders
+
+```
+src/printed_ipod/
+  input/         keyboard now, GPIO later. Emits Actions, nothing else
+  player/        library (scan mp3s) and playback
+  ui/            pure rendering: state in, 480x384 image out
+  app/           state, reducer, main loop
+  printing/      orchestrator: debounce, then hand image to printkit
+assets/audio/    *.mp3 and playlists/*.m3u
+docs/            core, architecture, plan
+```
+
+Dependencies point one way: `app` may import everything; `input`, `player`, `ui` never import each other. Enforce with import-linter, like `printkit` does.
+
+## Decisions
+
+**No database.** At startup, scan `assets/audio/` and read tags with `mutagen`. Artists are grouped from tags. Playlists are `.m3u` files. A few hundred tracks scan in seconds. If startup gets slow, add a JSON cache later, not before.
+
+**Input is just Actions.** Keyboard and GPIO produce the same enum, so swapping them touches only `input/`.
+
+```python
+class Action(Enum):
+    UP = auto(); DOWN = auto(); SELECT = auto()
+    BACK = auto(); MENU = auto(); PLAY_PAUSE = auto()
+```
+
+**State is one immutable value, changed by one pure function.** Ten DOWN presses are ten cheap state updates; nothing is printed until the orchestrator decides.
+
+```python
+@dataclass(frozen=True)
+class State:
+    stack: tuple[Screen, ...]   # navigation stack, top is visible
+    selected: int               # row in current list
+    now_playing: Track | None
+    playing: bool
+    position_s: float
+
+def reduce(state: State, action: Action, library: Library) -> State: ...
+```
+
+Playback is a side effect run by the app after the reducer, via a small `Player` protocol (play, pause, next, previous, position). `pygame.mixer` is enough for MP3 on the Pi.
+
+**Back vs previous track.** LEFT is `BACK` on menus and `previous` on Now Playing. The reducer handles this by looking at the top of the stack; input stays dumb.
+
+## Print orchestrator
+
+Collapses bursts of state changes into one print. Latest state wins; a print in flight never runs twice at once.
+
+```mermaid
+sequenceDiagram
+    participant App
+    participant Orch as Orchestrator
+    participant Kit as printkit
+    App->>Orch: submit(render) x10 within 2s
+    Note over Orch: wait quiet_ms since last submit,<br/>or max_wait_ms since first
+    Orch->>App: render() with latest state
+    Orch->>Kit: print one image
+    Kit-->>Orch: done
+    Note over Orch: submits during a print merge into the next one
+```
+
+```python
+class PrintOrchestrator:
+    def __init__(self, print_image, *, quiet_ms=600, max_wait_ms=2000): ...
+    def submit(self, render: Callable[[], Image]) -> None:
+        """Remember only the newest render callable and (re)start the timer."""
+```
+
+Both delays are settings (`PRINTED_IPOD_QUIET_MS`, `PRINTED_IPOD_MAX_WAIT_MS`). The orchestrator receives the render callable instead of an image so the frame is drawn from the state at print time, not at submit time.
+
+## UI engine
+
+A tiny retained-nothing renderer: each screen is a function from state to an image. The Figma screens are 160x128 logical pixels, so draw at that size and upscale 3x (nearest neighbour) to the tested 480x384.
+
+```mermaid
+flowchart LR
+    State --> screen[screen function]
+    screen --> comps[components]
+    comps --> canvas[160x128 canvas]
+    canvas --> scale[3x nearest] --> out[480x384 image]
+    out --> printkit[printkit image, threshold dither]
+```
+
+Components mirror the Figma component set, one function each:
+
+```
+header(title, playing)            # "iPod / Screen header"
+menu_row(text, selected)          # "iPod / Menu row" (Default, Selected)
+scrollbar(position, total, shown) # "iPod / Scrollbar"
+track_details(track)              # "iPod / Track details"
+timeline(position_s, length_s)    # "iPod / Playback timeline"
+```
+
+```python
+class Screen(Protocol):
+    def render(self, state: State, library: Library) -> Image: ...
+```
+
+Screens: `home`, `list` (one implementation reused for Songs, Playlists, Artists, Backlight Timer, Settings), `now_playing`, `about`. A list screen shows six rows (108 px / 18 px) and scrolls the window with `selected`. Pure black and white, so dither is `threshold`; no grey to lose.
+
+Printed frames are snapshots: the Now Playing timeline shows the position at print time, not live.
