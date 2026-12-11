@@ -35,7 +35,7 @@ Dependencies point one way: `app` may import everything; `input`, `player`, `ui`
 
 **No database.** At startup, scan `assets/audio/` and read tags with `mutagen`. Artists are grouped from tags. Playlists are `.m3u` files. A few hundred tracks scan in seconds. If startup gets slow, add a JSON cache later, not before. Missing tags fall back to the filename as title, "Unknown Artist" and "Unknown Album". Playlist entries are paths relative to the `.m3u` file; comment lines and missing files are skipped.
 
-**Input is just Actions.** Keyboard and GPIO produce the same enum, so swapping them touches only `input/`.
+**Input is just Actions.** Keyboard and GPIO produce the same enum, so swapping them touches only `input/`. The keyboard reader puts the terminal in cbreak mode and its `poll()` returns pending Actions without blocking, so the main loop calls it every tick. It reads the terminal rather than pygame events because pygame needs a window and the Pi runs headless; Left is always `BACK`.
 
 ```python
 class Action(Enum):
