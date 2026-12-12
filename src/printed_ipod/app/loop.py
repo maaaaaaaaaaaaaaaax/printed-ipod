@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Protocol, cast
 
 from PIL import Image
 
-from printed_ipod.app.reducer import next_track, reduce
+from printed_ipod.app.reducer import TRACK_LISTS, next_track, reduce
 from printed_ipod.app.render import render
 from printed_ipod.app.state import LibraryLike, State
 from printed_ipod.input.actions import Action
@@ -53,7 +53,7 @@ class App:
         if self.state == old:
             return
         match action:
-            case Action.SELECT if old.stack[-1].name in ("songs", "playlist", "artist"):
+            case Action.SELECT if old.stack[-1].name in TRACK_LISTS:
                 self.play()
             case Action.BACK if old.stack[-1].name == "now_playing":
                 self.player.previous()
@@ -63,6 +63,11 @@ class App:
                 self.player.resume()
             case Action.PLAY_PAUSE:
                 self.player.pause()
+        self.submit_if_visible(old)
+
+    def submit_if_visible(self, old: State) -> None:
+        if self.state.stack[-1].name == "cover_flow" and self.state.stack == old.stack:
+            return
         self.orchestrator.submit(self.frame)
 
     def track_ended(self) -> None:
@@ -73,7 +78,7 @@ class App:
         else:
             self.play()
             self.player.pause()
-        self.orchestrator.submit(self.frame)
+        self.submit_if_visible(old)
 
     def play(self) -> None:
         self.player.play(cast("Sequence[Track]", self.state.queue), self.state.index)

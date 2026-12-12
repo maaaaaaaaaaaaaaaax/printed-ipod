@@ -6,7 +6,7 @@ import pytest
 from printed_ipod.app.reducer import VISIBLE_ROWS, next_track, reduce, rows
 from printed_ipod.app.state import Screen, State
 from printed_ipod.input.actions import Action
-from printed_ipod.player.library import Library, Playlist, Track
+from printed_ipod.player.library import Library, Playlist, Track, group_albums
 
 
 def track(title, artist="Band"):
@@ -63,7 +63,7 @@ def test_selected_and_now_playing_come_from_stack_and_queue():
 
 
 def test_menu_rows_match_designs():
-    assert rows(State(), LIBRARY) == ("Playlists", "Artists", "Songs", "Settings")
+    assert rows(State(), LIBRARY) == ("Playlists", "Artists", "Songs", "Cover Flow", "Settings")
     assert rows(at(Screen("settings")), LIBRARY) == ("About",)
 
 
@@ -88,7 +88,7 @@ def test_down_and_up_move_selection():
 
 def test_selection_is_clamped():
     assert run(State(), Action.UP).selected == 0
-    assert run(State(), *[Action.DOWN] * 10).selected == 3
+    assert run(State(), *[Action.DOWN] * 10).selected == 4
 
 
 def test_window_scrolls_down_to_keep_selection_visible():
@@ -115,7 +115,7 @@ def test_empty_list_ignores_moves_and_select(action):
 
 @pytest.mark.parametrize(
     ("row", "target"),
-    [(0, "playlists"), (1, "artists"), (2, "songs"), (3, "settings")],
+    [(0, "playlists"), (1, "artists"), (2, "songs"), (3, "cover_flow"), (4, "settings")],
 )
 def test_select_on_home_opens_list(row, target):
     state = run(State(stack=(Screen("home", selected=row),)), Action.SELECT)
@@ -303,7 +303,7 @@ def test_next_track_on_last_track_stops_rewound():
 
 
 def test_home_offers_now_playing_only_with_a_queue():
-    home = ("Playlists", "Artists", "Songs", "Settings")
+    home = ("Playlists", "Artists", "Songs", "Cover Flow", "Settings")
 
     assert rows(State(), LIBRARY) == home
     assert rows(State(queue=SONGS), LIBRARY) == (*home, "Now Playing")
@@ -312,9 +312,43 @@ def test_home_offers_now_playing_only_with_a_queue():
 @pytest.mark.parametrize("is_playing", [True, False])
 def test_now_playing_row_opens_without_changing_playback(is_playing):
     state = State(queue=SONGS, index=3, playing=is_playing, position_s=12.0)
-    state = run(state, *[Action.DOWN] * 4)
+    state = run(state, *[Action.DOWN] * 5)
 
     result = run(state, Action.SELECT)
 
     assert result == dataclasses.replace(state, stack=(*state.stack, Screen("now_playing")))
     assert run(result, Action.MENU) == state
+
+
+ALBUMS = dataclasses.replace(LIBRARY, albums=group_albums(SONGS))
+
+
+def test_cover_flow_moves_between_albums_and_stops_at_the_ends():
+    state = at(Screen("cover_flow"))
+
+    assert run(state, Action.UP, library=ALBUMS).selected == 0
+    assert run(state, Action.DOWN, Action.DOWN, library=ALBUMS).selected == 1
+
+
+def test_cover_flow_select_opens_album_and_a_track_plays_it():
+    state = run(at(Screen("cover_flow", selected=1)), Action.SELECT, library=ALBUMS)
+
+    assert state.stack[-1] == Screen("album", "1")
+    assert rows(state, ALBUMS) == ("Song 0",)
+
+    state = run(state, Action.SELECT, library=ALBUMS)
+
+    assert state.stack[-1].name == "now_playing"
+    assert state.queue == SONGS[:1]
+    assert state.playing
+
+
+@pytest.mark.parametrize("action", [Action.BACK, Action.MENU])
+def test_back_and_menu_leave_cover_flow(action):
+    assert run(at(Screen("cover_flow")), action, library=ALBUMS).stack == (Screen("home"),)
+
+
+def test_cover_flow_without_albums_ignores_controls():
+    state = at(Screen("cover_flow"))
+
+    assert run(state, Action.UP, Action.DOWN, Action.SELECT, library=EMPTY) == state

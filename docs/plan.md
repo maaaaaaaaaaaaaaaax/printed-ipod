@@ -42,3 +42,7 @@ Each step becomes one issue. Do them in order, except 12, which comes right afte
 - Test music: the royalty-free tracks in `assets/audio/`, tagged across several artists and albums, with one long title, one track without album and one without tags. The library tests use them as fixtures. Credit the artists wherever the project is shown.
 
 - Font: ChiKareGo2 by Giles Booth, CC BY (https://www.pentacom.jp/pentacom/bitfontmaker2/gallery/?id=3780). Commit the TTF under src/printed_ipod/ui/fonts/ with its license note. Draw with antialiasing off, at the size where one font pixel equals one canvas pixel.
+## After the MVP
+
+14. **Cover Flow**
+    Requires: browse albums as 1-bit cover art from a home row, open an album's tracks and play one. Details in `issues/14.md`.

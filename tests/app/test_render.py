@@ -1,4 +1,5 @@
 from dataclasses import replace
+from io import BytesIO
 from pathlib import Path
 
 import pytest
@@ -39,14 +40,20 @@ def test_render_is_print_size_and_one_bit():
 
 
 def test_home_has_no_icon_without_queue():
-    rows = [Row(label, chevron=True) for label in ("Playlists", "Artists", "Songs", "Settings")]
+    rows = [
+        Row(label, chevron=True)
+        for label in ("Playlists", "Artists", "Songs", "Cover Flow", "Settings")
+    ]
 
     assert same(render(State(), LIBRARY), upscale(home(rows, 0, None)))
 
 
 def test_header_icon_follows_playing_when_queued():
     state = State(queue=LIBRARY.songs, playing=False)
-    rows = [Row(label, chevron=True) for label in ("Playlists", "Artists", "Songs", "Settings")]
+    rows = [
+        Row(label, chevron=True)
+        for label in ("Playlists", "Artists", "Songs", "Cover Flow", "Settings")
+    ]
 
     rows.append(Row("Now Playing", chevron=True))
 
@@ -116,3 +123,49 @@ def test_default_about_credits_music_and_font():
 
     assert "Kevin MacLeod" in text
     assert "ChiKareGo2" in text
+
+
+def png(colour):
+    buffer = BytesIO()
+    Image.new("RGB", (300, 200), colour).save(buffer, "PNG")
+    return buffer.getvalue()
+
+
+def with_art(art):
+    albums = tuple(
+        replace(album, tracks=tuple(replace(track, art=art) for track in album.tracks))
+        for album in LIBRARY.albums
+    )
+    return replace(LIBRARY, albums=albums)
+
+
+def test_cover_flow_has_no_header():
+    state = at(Screen("cover_flow"), queue=LIBRARY.songs, playing=True)
+
+    assert same(render(state, LIBRARY), render(replace(state, playing=False), LIBRARY))
+
+
+def test_cover_flow_uses_embedded_art():
+    state = at(Screen("cover_flow"))
+
+    assert not same(render(state, with_art(png("black"))), render(state, LIBRARY))
+
+
+def truncated_header_png():
+    data = png("black")
+    return data[:8] + (5).to_bytes(4) + data[12:]
+
+
+@pytest.mark.parametrize("art", [b"not an image", truncated_header_png()])
+def test_cover_flow_with_broken_art_falls_back_to_placeholders(art):
+    state = at(Screen("cover_flow"))
+
+    assert same(render(state, with_art(art)), render(state, LIBRARY))
+
+
+def test_album_list_is_titled_with_the_album():
+    album = LIBRARY.albums[0]
+    rows = [Row(track.title) for track in album.tracks]
+    state = at(Screen("cover_flow"), Screen("album", "0"))
+
+    assert same(render(state, LIBRARY), upscale(list_screen(album.name, None, rows, 0, 0)))
