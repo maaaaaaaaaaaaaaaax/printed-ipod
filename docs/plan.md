@@ -1,6 +1,6 @@
 # printed-ipod: plan
 
-Each step becomes one issue. Do them in order.
+Each step becomes one issue. Do them in order, except 12, which comes right after 9.
 
 1. **Scaffold**
    Requires: `uv` project, `ruff`, `ty`, `pytest`, import-linter, `just check`, `printkit` as dependency, folders from architecture, `fake` printer backend working.
@@ -34,6 +34,9 @@ Each step becomes one issue. Do them in order.
 
 11. **GPIO buttons**
     Requires: `gpiozero` input emitting the same Actions, debounce, wiring notes.
+
+12. **Desktop simulator** (do before 10)
+    Requires: the full app running on a Mac with frames shown in a pygame window instead of printed; window keys emitting the same Actions; real audio; print delays kept by default, with an instant mode and an optional fake print time; PNG saving optional; Mac setup notes.
 
 ## Notes
 - Test music: the royalty-free tracks in `assets/audio/`, tagged across several artists and albums, with one long title, one track without album and one without tags. The library tests use them as fixtures. Credit the artists wherever the project is shown.
