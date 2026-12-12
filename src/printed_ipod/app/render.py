@@ -28,7 +28,7 @@ def decode_cover(art: bytes) -> Image.Image | None:
     try:
         with Image.open(BytesIO(art)) as image:
             return cover(image)
-    except (OSError, Image.DecompressionBombError):
+    except Exception:
         return None
 
 

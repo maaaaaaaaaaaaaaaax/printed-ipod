@@ -151,10 +151,16 @@ def test_cover_flow_uses_embedded_art():
     assert not same(render(state, with_art(png("black"))), render(state, LIBRARY))
 
 
-def test_cover_flow_with_broken_art_falls_back_to_placeholders():
+def truncated_header_png():
+    data = png("black")
+    return data[:8] + (5).to_bytes(4) + data[12:]
+
+
+@pytest.mark.parametrize("art", [b"not an image", truncated_header_png()])
+def test_cover_flow_with_broken_art_falls_back_to_placeholders(art):
     state = at(Screen("cover_flow"))
 
-    assert same(render(state, with_art(b"not an image")), render(state, LIBRARY))
+    assert same(render(state, with_art(art)), render(state, LIBRARY))
 
 
 def test_album_list_is_titled_with_the_album():

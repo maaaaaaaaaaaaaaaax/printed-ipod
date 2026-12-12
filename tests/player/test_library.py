@@ -110,6 +110,21 @@ def test_read_art_prefers_the_front_cover(tmp_path):
     assert read_track(path).art == b"front"
 
 
+def test_load_library_keeps_one_copy_of_identical_art(tmp_path):
+    source = asset("audioknap-dubstep-rock")
+    for name in ["a.mp3", "b.mp3"]:
+        path = tmp_path / name
+        path.write_bytes(source.read_bytes())
+        tags = ID3(path)
+        tags.add(APIC(mime="image/png", type=PictureType.COVER_FRONT, desc="", data=b"front"))
+        tags.save(path)
+
+    first, second = load_library(tmp_path).songs
+
+    assert first.art == b"front"
+    assert first.art is second.art
+
+
 def test_albums_are_grouped_by_artist_then_name():
     albums = load_library(AUDIO).albums
 

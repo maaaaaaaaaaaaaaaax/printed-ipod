@@ -1,5 +1,5 @@
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from mutagen.easyid3 import EasyID3
@@ -107,9 +107,16 @@ def group_albums(songs: tuple[Track, ...]) -> tuple[Album, ...]:
     )
 
 
+def share_art(track: Track, pool: dict[bytes, bytes]) -> Track:
+    if track.art is None:
+        return track
+    return replace(track, art=pool.setdefault(track.art, track.art))
+
+
 def load_library(audio_dir: Path) -> Library:
+    pool: dict[bytes, bytes] = {}
     songs = sorted(
-        (read_track(path) for path in audio_dir.glob("*.mp3")),
+        (share_art(read_track(path), pool) for path in audio_dir.glob("*.mp3")),
         key=lambda track: (track.title.casefold(), track.path),
     )
     artists: dict[str, list[Track]] = {}
