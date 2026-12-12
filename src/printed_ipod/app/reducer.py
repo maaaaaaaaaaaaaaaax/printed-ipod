@@ -12,15 +12,7 @@ HOME: tuple[tuple[str, ScreenName], ...] = (
     ("Songs", "songs"),
     ("Settings", "settings"),
 )
-SETTINGS: tuple[tuple[str, ScreenName | None], ...] = (
-    ("About", "about"),
-    ("Shuffle", None),
-    ("Repeat", None),
-    ("Backlight Timer", "backlight_timer"),
-    ("Clicker", None),
-    ("Reset All Settings", None),
-)
-BACKLIGHT_TIMER = ("Off", "1 Second", "2 Seconds", "3 Seconds", "5 Seconds", "Always On")
+SETTINGS: tuple[tuple[str, ScreenName], ...] = (("About", "about"),)
 
 
 def tracks(screen: Screen, library: LibraryLike) -> Sequence[TrackLike]:
@@ -42,8 +34,6 @@ def rows(screen: Screen, library: LibraryLike) -> tuple[str, ...]:
             return tuple(label for label, _ in HOME)
         case "settings":
             return tuple(label for label, _ in SETTINGS)
-        case "backlight_timer":
-            return BACKLIGHT_TIMER
         case "playlists":
             return tuple(playlist.name for playlist in library.playlists)
         case "artists":
@@ -76,8 +66,7 @@ def opens(screen: Screen, labels: tuple[str, ...]) -> Screen | None:
         case "home":
             return Screen(HOME[screen.selected][1])
         case "settings":
-            target = SETTINGS[screen.selected][1]
-            return Screen(target) if target else None
+            return Screen(SETTINGS[screen.selected][1])
         case "playlists":
             return Screen("playlist", labels[screen.selected])
         case "artists":
