@@ -91,7 +91,7 @@ def test_now_playing_from_home_does_not_restart_track():
     open_songs(app)
     app.tick([Action.SELECT])
     player.advance(12)
-    app.tick([Action.MENU, Action.MENU, Action.DOWN, Action.DOWN])
+    app.tick([Action.MENU, Action.MENU, Action.DOWN, Action.DOWN, Action.DOWN])
     recorder.submits.clear()
 
     app.tick([Action.SELECT])
@@ -229,7 +229,7 @@ def test_quick_key_presses_print_one_frame():
 
     assert len(printed) == 1
     assert same(printed[0], render(app.state, LIBRARY))
-    assert app.state.selected == 3
+    assert app.state.selected == 4
 
 
 def test_run_ticks_until_interrupted():
@@ -246,3 +246,28 @@ def test_run_ticks_until_interrupted():
     assert app.state.selected == 2
     assert recorder.ticks == 3
     assert len(sleeps) == 3
+
+
+def test_cover_flow_prints_only_when_the_covers_change():
+    app, player, recorder = make()
+    app.tick([Action.DOWN, Action.DOWN, Action.DOWN, Action.SELECT])
+    app.tick([Action.SELECT, Action.SELECT])
+    app.tick([Action.MENU, Action.MENU])
+    recorder.submits.clear()
+
+    app.tick([Action.PLAY_PAUSE])
+    player.advance(1000)
+    app.tick([])
+    assert app.state.stack[-1].name == "cover_flow"
+    assert recorder.submits == []
+
+    app.tick([Action.DOWN])
+    assert len(recorder.submits) == 1
+
+
+def test_select_track_in_album_plays_it():
+    app, player, _ = make()
+    app.tick([Action.DOWN, Action.DOWN, Action.DOWN, Action.SELECT])
+    app.tick([Action.SELECT, Action.SELECT])
+
+    assert player.current() == LIBRARY.albums[0].tracks[0]

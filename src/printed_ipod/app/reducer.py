@@ -10,16 +10,20 @@ HOME: tuple[tuple[str, ScreenName], ...] = (
     ("Playlists", "playlists"),
     ("Artists", "artists"),
     ("Songs", "songs"),
+    ("Cover Flow", "cover_flow"),
     ("Settings", "settings"),
 )
 NOW_PLAYING: tuple[str, ScreenName] = ("Now Playing", "now_playing")
 SETTINGS: tuple[tuple[str, ScreenName], ...] = (("About", "about"),)
+TRACK_LISTS: tuple[ScreenName, ...] = ("songs", "playlist", "artist", "album")
 
 
 def tracks(screen: Screen, library: LibraryLike) -> Sequence[TrackLike]:
     match screen.name:
         case "songs":
             return library.songs
+        case "album":
+            return library.albums[int(screen.key)].tracks
         case "artist":
             return library.artists.get(screen.key, ())
         case "playlist":
@@ -44,6 +48,8 @@ def rows(state: State, library: LibraryLike) -> tuple[str, ...]:
             return tuple(playlist.name for playlist in library.playlists)
         case "artists":
             return tuple(library.artists)
+        case "cover_flow":
+            return tuple(album.name for album in library.albums)
     return tuple(track.title for track in tracks(screen, library))
 
 
@@ -78,6 +84,8 @@ def opens(state: State, labels: tuple[str, ...]) -> Screen | None:
             return Screen("playlist", labels[screen.selected])
         case "artists":
             return Screen("artist", labels[screen.selected])
+        case "cover_flow":
+            return Screen("album", str(screen.selected))
     return None
 
 
@@ -86,7 +94,7 @@ def select(state: State, library: LibraryLike) -> State:
     labels = rows(state, library)
     if not labels:
         return state
-    if screen.name in ("songs", "playlist", "artist"):
+    if screen.name in TRACK_LISTS:
         started = replace(
             state,
             queue=tuple(tracks(screen, library)),

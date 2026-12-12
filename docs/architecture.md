@@ -34,7 +34,7 @@ Dependencies point one way: `app` may import everything; `input`, `player`, `ui`
 
 ## Decisions
 
-**No database.** At startup, scan `assets/audio/` and read tags with `mutagen`. Artists are grouped from tags. Playlists are `.m3u` files. A few hundred tracks scan in seconds. If startup gets slow, add a JSON cache later, not before. Missing tags fall back to the filename as title, "Unknown Artist" and "Unknown Album". Playlist entries are paths relative to the `.m3u` file; comment lines and missing files are skipped.
+**No database.** At startup, scan `assets/audio/` and read tags with `mutagen`. Artists are grouped from tags. Albums are grouped by artist and album tag, ordered by artist, then album, with tracks in track-number order; cover art is the embedded front-cover picture. Playlists are `.m3u` files. A few hundred tracks scan in seconds. If startup gets slow, add a JSON cache later, not before. Missing tags fall back to the filename as title, "Unknown Artist" and "Unknown Album". Playlist entries are paths relative to the `.m3u` file; comment lines and missing files are skipped.
 
 **Input is just Actions.** Keyboard and GPIO produce the same enum, so swapping them touches only `input/`. The keyboard reader puts the terminal in cbreak mode and its `poll()` returns pending Actions without blocking, so the main loop calls it every tick. It reads the terminal rather than pygame events because pygame needs a window and the Pi runs headless; Left is always `BACK`.
 
@@ -50,8 +50,8 @@ class Action(Enum):
 @dataclass(frozen=True)
 class Screen:
     name: ScreenName            # home, songs, playlists, playlist, artists, artist,
-                                # settings, about, now_playing
-    key: str = ""               # playlist or artist name
+                                # cover_flow, album, settings, about, now_playing
+    key: str = ""               # playlist or artist name, album index
     selected: int = 0
     top: int = 0                # first visible row
 
@@ -69,7 +69,9 @@ def reduce(state: State, action: Action, library: Library) -> State: ...
 
 Code lives in `app/state.py` and `app/reducer.py`. Each stack entry keeps its own `selected` and `top`, so going back restores the parent row. The reducer needs the queue to find the previous track. The reducer sees the library and tracks only through Protocols in `app/state.py` (`LibraryLike`, `PlaylistLike`, `TrackLike`), and an import-linter contract keeps `app.state` and `app.reducer` free of `player`, `ui` and `printing`. `rows(state, library)` gives the plain row labels the reducer navigates; drawing them is the UI's job.
 
-Menus follow the Figma frames. Home: Playlists, Artists, Songs, Settings, plus Now Playing at the bottom while something is queued. Settings has only About for now; the Figma Shuffle, Repeat, Backlight Timer, Clicker and Reset rows are left out.
+Menus follow the Figma frames. Home: Playlists, Artists, Songs, Cover Flow, Settings, plus Now Playing at the bottom while something is queued. Settings has only About for now; the Figma Shuffle, Repeat, Backlight Timer, Clicker and Reset rows are left out.
+
+Cover Flow follows the Lists column, with UP and DOWN moving one album and SELECT opening its track list.
 
 | Action | Lists | Now Playing | About | Home |
 | --- | --- | --- | --- | --- |
@@ -108,7 +110,7 @@ The player owns the queue: `play` starts track `index` of a list, `next` and `pr
 3. if `player.poll_track_ended()`, applies `next_track(state)` and submits a frame;
 4. calls `orchestrator.tick()`.
 
-Side effects follow the Action: SELECT on a track calls `player.play(queue, index)`, BACK on Now Playing calls `player.previous()` (then `pause()` if the state is paused, so the player never plays while the state says paused), PLAY_PAUSE calls `pause()` or `resume()`. Actions that leave the state unchanged (UP on the first row) print nothing. The home screen is submitted once at startup.
+Side effects follow the Action: SELECT on a track calls `player.play(queue, index)`, BACK on Now Playing calls `player.previous()` (then `pause()` if the state is paused, so the player never plays while the state says paused), PLAY_PAUSE calls `pause()` or `resume()`. Actions that leave the state unchanged (UP on the first row) print nothing, and on Cover Flow, which has no header, neither do changes that leave the navigation stack alone (play/pause, a track ending). The home screen is submitted once at startup.
 
 Track ended is not an Action; `next_track` in `app/reducer.py` is the pure update. With more tracks it moves to the next one at 0 s and the app calls `player.next()`. On the last track playback stops there, rewound: the state is paused at 0 s and the app calls `play(queue, index)` then `pause()`, so PLAY_PAUSE plays the track again and BACK still finds the previous one.
 
@@ -192,16 +194,19 @@ Drawing rules:
 Screens live in `ui/screens.py`. They are pure functions on prepared view data and return the 160x128 canvas:
 
 ```
-home(rows, selected, playing)                         # "iPod" header, rows from y=21
+home(rows, selected, playing)                         # "iPod" header, rows from y=21 (y=20 with six rows)
 list_screen(title, playing, rows, selected, top)      # every list: Songs, Playlists, Playlist, Artists, Artist, Settings
 now_playing(track, number, count, position_s, playing)
 about(playing, lines)                                 # centered text lines, 18 px apart, at most six
+cover_flow(left, center, right)                       # covers only, nearest first on each side
 ```
 
 `rows` are `Row(text, chevron)`. A list shows six rows (108 px / 18 px) from `top`, the window moved by the reducer. With more than six rows the rows are 153 px wide and the scrollbar sits at x=156; otherwise rows are full width and there is no scrollbar. Home, Playlists, Artists and Settings rows have a chevron; track lists do not. The header shows no icon while nothing is queued, otherwise play or pause from `playing`.
 
+Cover Flow has no header or text. `ui/covers.py` turns art into a 76 px greyscale cover, draws a placeholder pattern seeded by artist and album when there is none, and slants the side covers. The screen composes them in greyscale and dithers once, before the 3x upscale, so the dots stay the size of a canvas pixel. `app/render.py` decodes the art bytes; art that cannot be decoded falls back to the placeholder.
+
 `app/render.py` maps a `State` to a screen: `render(state, library, about=ABOUT_LINES) -> Image` builds the view data from the library (via `reducer.rows`) and the state, then upscales once to 480x384. It is the screen protocol: `app` may import `ui`, while `app.state` and `app.reducer` stay free of it. Titles come from the screen (`Songs`, `Playlists`, ...) or its key (playlist or artist name). Screens are dynamic: rows, track details and the song position all come from the library scanned from `assets/audio` and the current state. Now Playing reads `title`, `artist`, `album` and `length_s` from `state.now_playing`, so `TrackLike` has all four; with an empty queue it draws only the header. `ABOUT_LINES` is the About text, a placeholder plus the music and font credits; pass `about` to change it.
 
-Snapshot tests in `tests/ui/test_frames.py` rebuild each Figma frame from a `State` and a small fake library with the Figma names. Settings and About follow the reduced design above, not the Figma frames. Pure black and white, so dither is `threshold`; no grey to lose.
+Snapshot tests in `tests/ui/test_frames.py` rebuild each Figma frame from a `State` and a small fake library with the Figma names. Settings and About follow the reduced design above, not the Figma frames. Frames are already black and white when they reach printkit, so its dither is `threshold`.
 
 Printed frames are snapshots: the Now Playing timeline shows the position at print time, not live.

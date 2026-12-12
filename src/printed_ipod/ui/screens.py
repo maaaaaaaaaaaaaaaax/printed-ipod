@@ -13,9 +13,15 @@ from printed_ipod.ui.components import (
     timeline,
     track_details,
 )
+from printed_ipod.ui.covers import paste_cover, side_cover
 from printed_ipod.ui.theme import (
     ABOUT_TITLE,
     BLACK,
+    COVER_SIDE_GAP,
+    COVER_SIDE_STEP,
+    COVER_SIDE_WIDTH,
+    COVER_SIZE,
+    HEIGHT,
     HOME_ROWS_Y,
     HOME_TITLE,
     LIST_NARROW_WIDTH,
@@ -27,6 +33,7 @@ from printed_ipod.ui.theme import (
     SCROLLBAR_X,
     TIMELINE_Y,
     TRACK_DETAILS_Y,
+    WHITE,
     WIDTH,
 )
 
@@ -68,7 +75,8 @@ def list_screen(
 
 def home(rows: Sequence[Row], selected: int, playing: bool | None) -> Image.Image:
     image = with_header(HOME_TITLE, playing)
-    draw_rows(image, rows, selected, 0, HOME_ROWS_Y)
+    y = HOME_ROWS_Y if len(rows) < LIST_ROWS else LIST_Y
+    draw_rows(image, rows, selected, 0, y)
     return image
 
 
@@ -88,3 +96,19 @@ def about(playing: bool | None, lines: Sequence[str]) -> Image.Image:
         y = LIST_Y + slot * ROW_HEIGHT + ROW_TEXT_Y
         draw_text(draw, (0, y, WIDTH), line, BLACK, "center")
     return image
+
+
+def cover_flow(
+    left: Sequence[Image.Image], center: Image.Image | None, right: Sequence[Image.Image]
+) -> Image.Image:
+    image = Image.new("L", (WIDTH, HEIGHT), WHITE)
+    center_x = (WIDTH - COVER_SIZE) // 2
+    for distance in reversed(range(len(left))):
+        x = center_x - COVER_SIDE_GAP - COVER_SIDE_WIDTH - distance * COVER_SIDE_STEP
+        paste_cover(image, side_cover(left[distance]), x)
+    for distance in reversed(range(len(right))):
+        x = center_x + COVER_SIZE + COVER_SIDE_GAP + distance * COVER_SIDE_STEP
+        paste_cover(image, side_cover(right[distance], mirrored=True), x)
+    if center is not None:
+        paste_cover(image, [center], center_x)
+    return image.convert("1")

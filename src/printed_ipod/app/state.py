@@ -9,6 +9,8 @@ type ScreenName = Literal[
     "playlist",
     "artists",
     "artist",
+    "cover_flow",
+    "album",
     "settings",
     "about",
     "now_playing",
@@ -33,6 +35,17 @@ class PlaylistLike(Protocol):
     def tracks(self) -> Sequence[TrackLike]: ...
 
 
+class AlbumLike(Protocol):
+    @property
+    def name(self) -> str: ...
+    @property
+    def artist(self) -> str: ...
+    @property
+    def art(self) -> bytes | None: ...
+    @property
+    def tracks(self) -> Sequence[TrackLike]: ...
+
+
 class LibraryLike(Protocol):
     @property
     def songs(self) -> Sequence[TrackLike]: ...
@@ -40,6 +53,8 @@ class LibraryLike(Protocol):
     def artists(self) -> Mapping[str, Sequence[TrackLike]]: ...
     @property
     def playlists(self) -> Sequence[PlaylistLike]: ...
+    @property
+    def albums(self) -> Sequence[AlbumLike]: ...
 
 
 @dataclass(frozen=True)

@@ -1,6 +1,9 @@
 from pathlib import Path
+from shutil import copy
 
-from printed_ipod.player.library import load_library, read_playlist, read_track
+from mutagen.id3 import APIC, ID3, PictureType
+
+from printed_ipod.player.library import load_library, read_art, read_playlist, read_track
 
 AUDIO = Path(__file__).parents[2] / "assets" / "audio"
 
@@ -93,3 +96,23 @@ def test_load_library_orders_equal_titles_by_path(tmp_path):
 
     assert [track.path.name for track in library.songs] == ["a.mp3", "b.mp3", "c.mp3"]
     assert library.playlists == ()
+
+
+def test_read_art_prefers_the_front_cover(tmp_path):
+    path = Path(copy(asset("audioknap-dubstep-rock"), tmp_path))
+    assert read_art(path) is None
+    tags = ID3(path)
+    tags.add(APIC(mime="image/png", type=PictureType.OTHER, desc="other", data=b"other"))
+    tags.add(APIC(mime="image/png", type=PictureType.COVER_FRONT, desc="front", data=b"front"))
+    tags.save(path)
+
+    assert read_art(path) == b"front"
+    assert read_track(path).art == b"front"
+
+
+def test_albums_are_grouped_by_artist_then_name():
+    albums = load_library(AUDIO).albums
+
+    keys = [(album.artist.casefold(), album.name.casefold()) for album in albums]
+    assert keys == sorted(set(keys))
+    assert sum(len(album.tracks) for album in albums) == 10
