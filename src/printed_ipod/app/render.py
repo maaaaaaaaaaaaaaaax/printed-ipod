@@ -9,7 +9,7 @@ from printed_ipod.ui.canvas import upscale
 from printed_ipod.ui.screens import Row
 from printed_ipod.ui.theme import NOW_PLAYING_TITLE
 
-ABOUT_LINES = ("printed ipod by max", "", "Music: Kevin MacLeod", "Font: ChiKareGo2")
+ABOUT_LINES = ("printed ipod by", "", "maaaaaaaaaaaaaaaax", "experimenting", "with visual output")
 
 TITLES = {
     "songs": "Songs",
