@@ -12,6 +12,9 @@ fix:
 run:
     uv run --env-file .env python -m printed_ipod
 
+sim *args:
+    uv run --env-file .env python -m printed_ipod.sim {{args}}
+
 fake-print:
     uv run python -m printed_ipod.printing.fake_print
 

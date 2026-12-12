@@ -25,8 +25,9 @@ src/printed_ipod/
   ui/            pure rendering: state in, 480x384 image out
   app/           state, reducer, main loop
   printing/      orchestrator: debounce, then hand image to printkit
+  sim/           desktop simulator: pygame window as screen and keys
 assets/audio/    *.mp3 and playlists/*.m3u
-docs/            core, architecture, plan
+docs/            core, architecture, plan, sim (desktop simulator setup)
 ```
 
 Dependencies point one way: `app` may import everything; `input`, `player`, `ui` never import each other. Enforce with import-linter, like `printkit` does.
@@ -144,6 +145,14 @@ class PrintOrchestrator:
 Both delays are settings (`PRINTED_IPOD_QUIET_MS`, `PRINTED_IPOD_MAX_WAIT_MS`), read by `from_env` from the process environment with the defaults above. Unlike the `PRINTER_*` settings, printkit does not pick them up from `.env`, so the app must load `.env` or export them. The orchestrator receives the render callable instead of an image so the frame is drawn from the state at print time, not at submit time.
 
 It lives in `printing/orchestrator.py` and does not import `printkit`; it only knows a synchronous `print_image(image)`. `printing/fake_print.py` wraps the async printkit call in a synchronous `print_frame(image)` (`asyncio.run`). There are no timer threads: like the keyboard and the player, the orchestrator is polled. `tick()` prints when nothing is in flight, a render is pending, and either `quiet_ms` passed since the last submit or `max_wait_ms` since the first. `render()` runs on the caller's thread inside `tick()`; the image is printed on a single worker thread, so a slow printer does not block input or audio. Submits while a print is in flight just replace the pending render, so they merge into one follow-up. A failed print raises from the next `tick()`. `close()` waits for the print in flight and stops the worker; a pending frame that has not started is dropped. Tests inject a fake `clock` and `executor`, so they never sleep.
+
+## Desktop simulator
+
+`just sim` runs the same app on a laptop with a pygame window as the screen (setup in [sim.md](sim.md)). Nothing in `app` changes: the window replaces only the two ends of the loop.
+
+- `sim/window.py`: `Window.show(image)` is the orchestrator's `print_image`. It runs on the print worker thread and only stores the newest image under a lock. `Window.poll()` is the loop's `poll`: on the main thread it reads window events, maps keys to Actions with `KEYMAP` (the same keys as the terminal reader), draws the stored image if there is a new one, and raises `WindowClosed` when the window is closed. All pygame display calls stay on the main thread, which macOS requires.
+- `sim/__main__.py` is the entry point. It builds the real library, `MixerPlayer` and `PrintOrchestrator.from_env`, so the print delays stay as configured. `--instant` sets both delays to 0, `--print-ms N` sleeps N ms per frame in the sink like a slow printer, and `--save [DIR]` keeps every shown frame as a PNG (default `out/sim`, off unless given). Closing the window or Ctrl+C pauses the player, closes the orchestrator and the window.
+- Frames are saved with Pillow, not the printkit fake backend. Import-linter forbids `printkit` in `sim` (also indirectly, so no `printing.fake_print`) and forbids every other package, and the `just run` entry point `printed_ipod.__main__`, from importing `sim`.
 
 ## UI engine
 
