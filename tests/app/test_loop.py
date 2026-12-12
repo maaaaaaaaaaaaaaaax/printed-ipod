@@ -125,6 +125,19 @@ def test_back_on_now_playing_plays_previous():
     assert player.current() == SONGS[1]
 
 
+def test_back_on_first_track_restarts_it():
+    app, player, _ = make()
+    open_songs(app)
+    app.tick([Action.SELECT])
+    player.advance(12)
+
+    app.tick([Action.BACK])
+
+    assert app.state.index == 0
+    assert player.current() == SONGS[0]
+    assert player.position() == 0.0
+
+
 def test_back_while_paused_keeps_player_paused():
     app, player, _ = make()
     open_songs(app)

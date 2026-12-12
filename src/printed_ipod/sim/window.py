@@ -4,8 +4,8 @@ import pygame
 from PIL import Image
 
 from printed_ipod.input.actions import Action
+from printed_ipod.ui.theme import FRAME_SIZE
 
-SIZE = (480, 384)
 TITLE = "printed ipod"
 
 KEYMAP: dict[int, Action] = {
@@ -28,7 +28,7 @@ class Window:
     def __init__(self) -> None:
         pygame.display.init()
         pygame.display.set_caption(TITLE)
-        self._screen = pygame.display.set_mode(SIZE)
+        self._screen = pygame.display.set_mode(FRAME_SIZE)
         self._screen.fill((255, 255, 255))
         pygame.display.flip()
         self._lock = threading.Lock()

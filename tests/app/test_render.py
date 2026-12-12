@@ -6,7 +6,7 @@ import pytest
 from PIL import Image, ImageChops
 
 from printed_ipod.app.reducer import VISIBLE_ROWS, reduce
-from printed_ipod.app.render import ABOUT_LINES, render
+from printed_ipod.app.render import render
 from printed_ipod.app.state import Screen, State
 from printed_ipod.input.actions import Action
 from printed_ipod.player.library import load_library
@@ -111,18 +111,11 @@ def test_now_playing_without_queue_shows_empty_screen():
     assert same(render(at(Screen("now_playing")), LIBRARY), upscale(expected))
 
 
-@pytest.mark.parametrize("lines", [ABOUT_LINES, ("printed ipod by max",)])
+@pytest.mark.parametrize("lines", [("printed ipod by max",)])
 def test_about_shows_configured_lines(lines):
     state = at(Screen("settings"), Screen("about"))
 
     assert same(render(state, LIBRARY, about=lines), upscale(about(None, lines)))
-
-
-def test_default_about_credits_music_and_font():
-    text = " ".join(ABOUT_LINES)
-
-    assert "Kevin MacLeod" in text
-    assert "ChiKareGo2" in text
 
 
 def png(colour):

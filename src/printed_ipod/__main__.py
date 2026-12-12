@@ -4,7 +4,7 @@ from printed_ipod.app.loop import App, run
 from printed_ipod.input.keyboard import KeyboardInput
 from printed_ipod.player.library import load_library
 from printed_ipod.player.mixer import MixerPlayer
-from printed_ipod.printing.fake_print import print_frame
+from printed_ipod.printing.frame_printer import print_frame
 from printed_ipod.printing.orchestrator import PrintOrchestrator
 
 AUDIO_DIR = Path(__file__).parents[2] / "assets" / "audio"

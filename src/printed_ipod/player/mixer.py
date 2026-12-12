@@ -1,5 +1,3 @@
-from collections.abc import Sequence
-
 from pygame import mixer
 
 from printed_ipod.player.library import Track
@@ -8,14 +6,16 @@ from printed_ipod.player.library import Track
 class MixerPlayer:
     def __init__(self) -> None:
         mixer.init()
-        self._tracks: tuple[Track, ...] = ()
-        self._index = 0
+        self._track: Track | None = None
         self._active = False
         self._paused = False
 
-    def play(self, tracks: Sequence[Track], index: int = 0) -> None:
-        self._tracks = tuple(tracks)
-        self._start(index)
+    def play(self, track: Track) -> None:
+        self._track = track
+        self._paused = False
+        mixer.music.load(track.path)
+        mixer.music.play()
+        self._active = True
 
     def pause(self) -> None:
         if self._active and not self._paused:
@@ -27,12 +27,6 @@ class MixerPlayer:
             mixer.music.unpause()
             self._paused = False
 
-    def next(self) -> None:
-        self._start(self._index + 1)
-
-    def previous(self) -> None:
-        self._start(max(self._index - 1, 0))
-
     def position(self) -> float:
         track = self.current()
         if track is None:
@@ -42,9 +36,7 @@ class MixerPlayer:
         return max(mixer.music.get_pos(), 0) / 1000
 
     def current(self) -> Track | None:
-        if 0 <= self._index < len(self._tracks):
-            return self._tracks[self._index]
-        return None
+        return self._track
 
     def poll_track_ended(self) -> bool:
         if self._active and self._finished():
@@ -54,15 +46,3 @@ class MixerPlayer:
 
     def _finished(self) -> bool:
         return not self._active or (not self._paused and not mixer.music.get_busy())
-
-    def _start(self, index: int) -> None:
-        self._index = index
-        self._paused = False
-        track = self.current()
-        if track is None:
-            mixer.music.stop()
-            self._active = False
-            return
-        mixer.music.load(track.path)
-        mixer.music.play()
-        self._active = True

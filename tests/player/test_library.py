@@ -131,3 +131,15 @@ def test_albums_are_grouped_by_artist_then_name():
     keys = [(album.artist.casefold(), album.name.casefold()) for album in albums]
     assert keys == sorted(set(keys))
     assert sum(len(album.tracks) for album in albums) == 10
+
+
+def test_load_library_skips_bad_files(tmp_path, caplog):
+    copy(asset("audioknap-dubstep-rock"), tmp_path / "good.mp3")
+    (tmp_path / "empty.mp3").write_bytes(b"")
+    (tmp_path / "garbage.mp3").write_bytes(b"garbage" * 100)
+
+    library = load_library(tmp_path)
+
+    assert [track.title for track in library.songs] == ["Dubstep Rock"]
+    assert "empty.mp3" in caplog.text
+    assert "garbage.mp3" in caplog.text

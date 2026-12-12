@@ -4,7 +4,8 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageOps
 from printkit import PrinterSettings, open_printer
 
-FRAME_SIZE = (480, 384)
+from printed_ipod.ui.theme import FRAME_SIZE
+
 BORDER_DOTS = 4
 GAP_DOTS = 142
 

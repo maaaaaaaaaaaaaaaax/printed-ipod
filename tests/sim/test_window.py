@@ -4,8 +4,7 @@ from PIL import Image
 
 from printed_ipod.input.actions import Action
 from printed_ipod.sim.window import Window, WindowClosed
-
-SIZE = (480, 384)
+from printed_ipod.ui.theme import FRAME_SIZE
 
 
 @pytest.fixture
@@ -54,19 +53,19 @@ def test_poll_raises_when_window_closes(window):
 
 
 def test_poll_draws_newest_frame(window):
-    window.show(Image.new("1", SIZE, 1))
-    window.show(Image.new("1", SIZE, 0))
+    window.show(Image.new("1", FRAME_SIZE, 1))
+    window.show(Image.new("1", FRAME_SIZE, 0))
 
     window.poll()
 
     surface = pygame.display.get_surface()
-    assert surface.get_size() == SIZE
+    assert surface.get_size() == FRAME_SIZE
     assert surface.get_at((0, 0))[:3] == (0, 0, 0)
     assert surface.get_at((479, 383))[:3] == (0, 0, 0)
 
 
 def test_poll_without_new_frame_keeps_screen(window):
-    window.show(Image.new("1", SIZE, 0))
+    window.show(Image.new("1", FRAME_SIZE, 0))
     window.poll()
     pygame.display.get_surface().fill((255, 0, 0))
 

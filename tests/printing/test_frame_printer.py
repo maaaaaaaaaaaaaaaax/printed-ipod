@@ -3,14 +3,14 @@ import asyncio
 from PIL import Image
 from printkit import PrinterSettings
 
-from printed_ipod.printing.fake_print import (
+from printed_ipod.printing.frame_printer import (
     BORDER_DOTS,
-    FRAME_SIZE,
     GAP_DOTS,
     layout_frame,
     print_image,
     sample_frame,
 )
+from printed_ipod.ui.theme import FRAME_SIZE
 
 
 def test_sample_frame_has_print_size():

@@ -11,7 +11,7 @@ AUDIO_DIR = Path(__file__).parents[3] / "assets" / "audio"
 def main(seconds: int = 5) -> None:
     track = read_track(Path(sys.argv[1])) if len(sys.argv) > 1 else load_library(AUDIO_DIR).songs[0]
     player = MixerPlayer()
-    player.play([track])
+    player.play(track)
     print(f"{track.artist} - {track.title} ({track.length_s:.1f} s)")
     for _ in range(seconds):
         time.sleep(1)

@@ -1,5 +1,5 @@
 import time
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable
 from dataclasses import replace
 from typing import TYPE_CHECKING, Protocol, cast
 
@@ -56,9 +56,7 @@ class App:
             case Action.SELECT if old.stack[-1].name in TRACK_LISTS:
                 self.play()
             case Action.BACK if old.stack[-1].name == "now_playing":
-                self.player.previous()
-                if not self.state.playing:
-                    self.player.pause()
+                self.play()
             case Action.PLAY_PAUSE if self.state.playing:
                 self.player.resume()
             case Action.PLAY_PAUSE:
@@ -73,15 +71,13 @@ class App:
     def track_ended(self) -> None:
         old = self.state
         self.state = next_track(old)
-        if self.state.index != old.index:
-            self.player.next()
-        else:
-            self.play()
-            self.player.pause()
+        self.play()
         self.submit_if_visible(old)
 
     def play(self) -> None:
-        self.player.play(cast("Sequence[Track]", self.state.queue), self.state.index)
+        self.player.play(cast("Track", self.state.now_playing))
+        if not self.state.playing:
+            self.player.pause()
 
 
 def run(

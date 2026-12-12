@@ -1,13 +1,17 @@
-from collections.abc import Mapping
+import logging
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
+from mutagen import MutagenError
 from mutagen.easyid3 import EasyID3
 from mutagen.id3 import ID3, ID3NoHeaderError, PictureType
 from mutagen.mp3 import EasyMP3
 
 UNKNOWN_ARTIST = "Unknown Artist"
 UNKNOWN_ALBUM = "Unknown Album"
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -113,10 +117,18 @@ def share_art(track: Track, pool: dict[bytes, bytes]) -> Track:
     return replace(track, art=pool.setdefault(track.art, track.art))
 
 
+def read_tracks(audio_dir: Path) -> Iterator[Track]:
+    for path in audio_dir.glob("*.mp3"):
+        try:
+            yield read_track(path)
+        except (MutagenError, OSError) as error:
+            logger.warning("skipping %s: %s", path.name, error)
+
+
 def load_library(audio_dir: Path) -> Library:
     pool: dict[bytes, bytes] = {}
     songs = sorted(
-        (share_art(read_track(path), pool) for path in audio_dir.glob("*.mp3")),
+        (share_art(track, pool) for track in read_tracks(audio_dir)),
         key=lambda track: (track.title.casefold(), track.path),
     )
     artists: dict[str, list[Track]] = {}
