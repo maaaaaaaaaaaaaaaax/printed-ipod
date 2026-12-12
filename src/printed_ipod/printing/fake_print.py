@@ -1,15 +1,22 @@
 import asyncio
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageOps
 from printkit import PrinterSettings, open_printer
 
 FRAME_SIZE = (480, 384)
+BORDER_DOTS = 4
+GAP_DOTS = 142
+
+
+def layout_frame(image: Image.Image) -> Image.Image:
+    bordered = ImageOps.expand(image.convert("L"), border=BORDER_DOTS, fill=0)
+    return ImageOps.expand(bordered, border=(0, 0, 0, GAP_DOTS), fill=255)
 
 
 async def print_image(image: Image.Image, settings: PrinterSettings | None = None) -> Path | None:
     async with open_printer(settings) as printer:
-        receipt = printer.receipt().image(image, dither="threshold").cut()
+        receipt = printer.receipt().image(layout_frame(image), dither="threshold")
         return await printer.print(receipt)
 
 
