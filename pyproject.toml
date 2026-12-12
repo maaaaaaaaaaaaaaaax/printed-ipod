@@ -67,8 +67,22 @@ source_modules = [
     "printed_ipod.player",
     "printed_ipod.ui",
     "printed_ipod.app",
+    "printed_ipod.sim",
 ]
 forbidden_modules = ["printkit"]
+
+[[tool.importlinter.contracts]]
+name = "sim is only used by its entry point"
+type = "forbidden"
+source_modules = [
+    "printed_ipod.input",
+    "printed_ipod.player",
+    "printed_ipod.ui",
+    "printed_ipod.app",
+    "printed_ipod.printing",
+    "printed_ipod.__main__",
+]
+forbidden_modules = ["printed_ipod.sim"]
 
 [[tool.importlinter.contracts]]
 name = "state and reducer stay pure"

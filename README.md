@@ -6,6 +6,7 @@ Requires [uv](https://docs.astral.sh/uv/) and [just](https://just.systems/). `pr
 uv sync
 cp .env.example .env    # PRINTER_BACKEND=fake writes PNGs to out/
 just run                # the iPod: arrows, Enter, Esc, Space; frames print via printkit (PNGs in out/ on fake); Ctrl+C quits
+just sim                # the iPod in a desktop window instead of the printer (see docs/sim.md)
 just check              # ruff format, ruff lint, ty, import-linter, pytest
 just fake-print         # sends a 480x384 test frame through printkit, prints the PNG path
 just play               # plays the first library track (or a given mp3) for 5 s, prints the position
