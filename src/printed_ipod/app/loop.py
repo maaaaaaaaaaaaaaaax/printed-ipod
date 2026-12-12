@@ -53,7 +53,7 @@ class App:
         if self.state == old:
             return
         match action:
-            case Action.SELECT if self.state.stack[-1].name == "now_playing":
+            case Action.SELECT if old.stack[-1].name in ("songs", "playlist", "artist"):
                 self.play()
             case Action.BACK if old.stack[-1].name == "now_playing":
                 self.player.previous()
