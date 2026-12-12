@@ -48,6 +48,8 @@ def test_header_icon_follows_playing_when_queued():
     state = State(queue=LIBRARY.songs, playing=False)
     rows = [Row(label, chevron=True) for label in ("Playlists", "Artists", "Songs", "Settings")]
 
+    rows.append(Row("Now Playing", chevron=True))
+
     assert same(render(state, LIBRARY), upscale(home(rows, 0, False)))
 
 

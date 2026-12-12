@@ -63,21 +63,21 @@ def test_selected_and_now_playing_come_from_stack_and_queue():
 
 
 def test_menu_rows_match_designs():
-    assert rows(Screen("home"), LIBRARY) == ("Playlists", "Artists", "Songs", "Settings")
-    assert rows(Screen("settings"), LIBRARY) == ("About",)
+    assert rows(State(), LIBRARY) == ("Playlists", "Artists", "Songs", "Settings")
+    assert rows(at(Screen("settings")), LIBRARY) == ("About",)
 
 
 def test_library_rows():
-    assert rows(Screen("songs"), LIBRARY) == tuple(song.title for song in SONGS)
-    assert rows(Screen("playlists"), LIBRARY) == ("mix", "empty")
-    assert rows(Screen("playlist", "mix"), LIBRARY) == ("Song 2", "Song 5")
-    assert rows(Screen("artists"), LIBRARY) == ("Band", "Solo")
-    assert rows(Screen("artist", "Solo"), LIBRARY) == ("Song 0",)
+    assert rows(at(Screen("songs")), LIBRARY) == tuple(song.title for song in SONGS)
+    assert rows(at(Screen("playlists")), LIBRARY) == ("mix", "empty")
+    assert rows(at(Screen("playlist", "mix")), LIBRARY) == ("Song 2", "Song 5")
+    assert rows(at(Screen("artists")), LIBRARY) == ("Band", "Solo")
+    assert rows(at(Screen("artist", "Solo")), LIBRARY) == ("Song 0",)
 
 
 @pytest.mark.parametrize("name", ["about", "now_playing"])
 def test_screens_without_rows(name):
-    assert rows(Screen(name), LIBRARY) == ()
+    assert rows(at(Screen(name)), LIBRARY) == ()
 
 
 def test_down_and_up_move_selection():
@@ -270,7 +270,7 @@ def test_every_action_on_every_screen(screen, action):
     assert isinstance(result, State)
     assert result.stack
     assert result.stack[0].name == "home"
-    assert 0 <= result.selected < max(1, len(rows(result.stack[-1], LIBRARY)))
+    assert 0 <= result.selected < max(1, len(rows(result, LIBRARY)))
     assert result.top <= result.selected < result.top + VISIBLE_ROWS
 
 
@@ -300,3 +300,21 @@ def test_next_track_on_last_track_stops_rewound():
     assert state.index == len(SONGS) - 1
     assert state.position_s == 0.0
     assert not state.playing
+
+
+def test_home_offers_now_playing_only_with_a_queue():
+    home = ("Playlists", "Artists", "Songs", "Settings")
+
+    assert rows(State(), LIBRARY) == home
+    assert rows(State(queue=SONGS), LIBRARY) == (*home, "Now Playing")
+
+
+@pytest.mark.parametrize("is_playing", [True, False])
+def test_now_playing_row_opens_without_changing_playback(is_playing):
+    state = State(queue=SONGS, index=3, playing=is_playing, position_s=12.0)
+    state = run(state, *[Action.DOWN] * 4)
+
+    result = run(state, Action.SELECT)
+
+    assert result == dataclasses.replace(state, stack=(*state.stack, Screen("now_playing")))
+    assert run(result, Action.MENU) == state

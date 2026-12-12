@@ -86,6 +86,21 @@ def test_select_track_plays_it():
     assert recorder.ticks == 2
 
 
+def test_now_playing_from_home_does_not_restart_track():
+    app, player, recorder = make()
+    open_songs(app)
+    app.tick([Action.SELECT])
+    player.advance(12)
+    app.tick([Action.MENU, Action.MENU, Action.DOWN, Action.DOWN])
+    recorder.submits.clear()
+
+    app.tick([Action.SELECT])
+
+    assert app.state.stack[-1].name == "now_playing"
+    assert player.position() == 12.0
+    assert len(recorder.submits) == 1
+
+
 def test_play_pause_pauses_and_resumes():
     app, player, _ = make()
     open_songs(app)

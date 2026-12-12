@@ -67,14 +67,14 @@ class State:
 def reduce(state: State, action: Action, library: Library) -> State: ...
 ```
 
-Code lives in `app/state.py` and `app/reducer.py`. Each stack entry keeps its own `selected` and `top`, so going back restores the parent row. The reducer needs the queue to find the previous track. The reducer sees the library and tracks only through Protocols in `app/state.py` (`LibraryLike`, `PlaylistLike`, `TrackLike`), and an import-linter contract keeps `app.state` and `app.reducer` free of `player`, `ui` and `printing`. `rows(screen, library)` gives the plain row labels the reducer navigates; drawing them is the UI's job.
+Code lives in `app/state.py` and `app/reducer.py`. Each stack entry keeps its own `selected` and `top`, so going back restores the parent row. The reducer needs the queue to find the previous track. The reducer sees the library and tracks only through Protocols in `app/state.py` (`LibraryLike`, `PlaylistLike`, `TrackLike`), and an import-linter contract keeps `app.state` and `app.reducer` free of `player`, `ui` and `printing`. `rows(state, library)` gives the plain row labels the reducer navigates; drawing them is the UI's job.
 
-Menus follow the Figma frames. Home: Playlists, Artists, Songs, Settings. Settings has only About for now; the Figma Shuffle, Repeat, Backlight Timer, Clicker and Reset rows are left out.
+Menus follow the Figma frames. Home: Playlists, Artists, Songs, Settings, plus Now Playing at the bottom while something is queued. Settings has only About for now; the Figma Shuffle, Repeat, Backlight Timer, Clicker and Reset rows are left out.
 
 | Action | Lists | Now Playing | About | Home |
 | --- | --- | --- | --- | --- |
 | UP / DOWN | move one row, no wrap; the six-row window scrolls only to keep the row visible | nothing | nothing | move |
-| SELECT | open the row; a track sets the queue to that list, starts playing at 0 s and opens Now Playing | nothing | nothing | open |
+| SELECT | open the row; a track sets the queue to that list, starts playing at 0 s and opens Now Playing | nothing | nothing | open; Now Playing leaves playback as it is |
 | BACK | pop | previous track (first track restarts), position 0, play/pause unchanged | pop | nothing |
 | MENU | pop | pop | pop | nothing |
 | PLAY_PAUSE | toggle if something is queued | same | same | same |
@@ -108,7 +108,7 @@ The player owns the queue: `play` starts track `index` of a list, `next` and `pr
 3. if `player.poll_track_ended()`, applies `next_track(state)` and submits a frame;
 4. calls `orchestrator.tick()`.
 
-Side effects follow the Action: SELECT that opens Now Playing calls `player.play(queue, index)`, BACK on Now Playing calls `player.previous()` (then `pause()` if the state is paused, so the player never plays while the state says paused), PLAY_PAUSE calls `pause()` or `resume()`. Actions that leave the state unchanged (UP on the first row) print nothing. The home screen is submitted once at startup.
+Side effects follow the Action: SELECT on a track calls `player.play(queue, index)`, BACK on Now Playing calls `player.previous()` (then `pause()` if the state is paused, so the player never plays while the state says paused), PLAY_PAUSE calls `pause()` or `resume()`. Actions that leave the state unchanged (UP on the first row) print nothing. The home screen is submitted once at startup.
 
 Track ended is not an Action; `next_track` in `app/reducer.py` is the pure update. With more tracks it moves to the next one at 0 s and the app calls `player.next()`. On the last track playback stops there, rewound: the state is paused at 0 s and the app calls `play(queue, index)` then `pause()`, so PLAY_PAUSE plays the track again and BACK still finds the previous one.
 

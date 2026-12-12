@@ -23,7 +23,7 @@ MENUS = ("home", "playlists", "artists", "settings")
 def draw(state: State, library: LibraryLike, about: Sequence[str]) -> Image.Image:
     screen = state.stack[-1]
     playing = state.playing if state.queue else None
-    labels = [Row(label, chevron=screen.name in MENUS) for label in rows(screen, library)]
+    labels = [Row(label, chevron=screen.name in MENUS) for label in rows(state, library)]
     match screen.name:
         case "home":
             return screens.home(labels, screen.selected, playing)

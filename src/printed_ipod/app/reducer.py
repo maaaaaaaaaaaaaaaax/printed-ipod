@@ -12,6 +12,7 @@ HOME: tuple[tuple[str, ScreenName], ...] = (
     ("Songs", "songs"),
     ("Settings", "settings"),
 )
+NOW_PLAYING: tuple[str, ScreenName] = ("Now Playing", "now_playing")
 SETTINGS: tuple[tuple[str, ScreenName], ...] = (("About", "about"),)
 
 
@@ -28,10 +29,15 @@ def tracks(screen: Screen, library: LibraryLike) -> Sequence[TrackLike]:
     return ()
 
 
-def rows(screen: Screen, library: LibraryLike) -> tuple[str, ...]:
+def home_items(state: State) -> tuple[tuple[str, ScreenName], ...]:
+    return (*HOME, NOW_PLAYING) if state.queue else HOME
+
+
+def rows(state: State, library: LibraryLike) -> tuple[str, ...]:
+    screen = state.stack[-1]
     match screen.name:
         case "home":
-            return tuple(label for label, _ in HOME)
+            return tuple(label for label, _ in home_items(state))
         case "settings":
             return tuple(label for label, _ in SETTINGS)
         case "playlists":
@@ -43,7 +49,7 @@ def rows(screen: Screen, library: LibraryLike) -> tuple[str, ...]:
 
 def move(state: State, step: int, library: LibraryLike) -> State:
     screen = state.stack[-1]
-    count = len(rows(screen, library))
+    count = len(rows(state, library))
     if count == 0:
         return state
     selected = min(max(screen.selected + step, 0), count - 1)
@@ -61,10 +67,11 @@ def pop(state: State) -> State:
     return replace(state, stack=state.stack[:-1])
 
 
-def opens(screen: Screen, labels: tuple[str, ...]) -> Screen | None:
+def opens(state: State, labels: tuple[str, ...]) -> Screen | None:
+    screen = state.stack[-1]
     match screen.name:
         case "home":
-            return Screen(HOME[screen.selected][1])
+            return Screen(home_items(state)[screen.selected][1])
         case "settings":
             return Screen(SETTINGS[screen.selected][1])
         case "playlists":
@@ -76,7 +83,7 @@ def opens(screen: Screen, labels: tuple[str, ...]) -> Screen | None:
 
 def select(state: State, library: LibraryLike) -> State:
     screen = state.stack[-1]
-    labels = rows(screen, library)
+    labels = rows(state, library)
     if not labels:
         return state
     if screen.name in ("songs", "playlist", "artist"):
@@ -88,7 +95,7 @@ def select(state: State, library: LibraryLike) -> State:
             position_s=0.0,
         )
         return push(started, Screen("now_playing"))
-    target = opens(screen, labels)
+    target = opens(state, labels)
     return push(state, target) if target else state
 
 
